@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 06 — анимации (живой прототип)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #08090c;
+    color: #eef1f6;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1340px; margin: 0 auto; padding: 26px 24px 60px; }
+  .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #7f8aa3; margin-bottom: 8px; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 6px; }
+  .sub { color: #9aa4b8; font-size: 14px; line-height: 1.5; margin: 0 0 16px; max-width: 880px; }
+  .sub b { color: #cdd7e8; font-weight: 600; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .ctl {
+    font: inherit; font-size: 13px; font-weight: 500; padding: 9px 16px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .14); background: #141925; color: #dfe7f5; cursor: pointer;
+    transition: border-color .15s, background .15s, transform .08s;
+  }
+  .ctl:hover { border-color: #6b9bff; background: #182033; }
+  .ctl:active { transform: scale(.97); }
+  .ctl:disabled { opacity: .4; cursor: default; }
+  .ctl.primary { background: linear-gradient(150deg, #a9c8ff, #6b9bff); color: #0b1220; border-color: transparent; font-weight: 600; }
+  .ctl-hint { font-size: 12px; color: #6f7a90; margin-left: 4px; }
+
+  .desk-wrap { border-radius: 20px; overflow: hidden; box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .07); }
+  .desk {
+    position: relative;
+    height: 600px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    background:
+      radial-gradient(55% 55% at 88% 80%, rgba(255, 138, 60, .40), transparent 70%),
+      radial-gradient(50% 55% at 100% 12%, rgba(40, 120, 200, .32), transparent 70%),
+      radial-gradient(70% 70% at 4% 6%, rgba(28, 72, 140, .55), transparent 65%),
+      radial-gradient(45% 45% at 40% 108%, rgba(130, 64, 22, .35), transparent 70%),
+      linear-gradient(135deg, #0d1523 0%, #0b1220 45%, #1a1410 100%);
+  }
+  .lane { flex: none; height: 54px; display: flex; align-items: center; justify-content: flex-end; padding: 0 20px; gap: 8px; }
+  .area { flex: 1; min-height: 0; padding: 0 22px 18px; }
+  .stack { width: 360px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .slide { width: 100%; }
+
+  .glass {
+    background: linear-gradient(160deg, rgba(46, 52, 66, .56), rgba(20, 23, 31, .50));
+    border: 1px solid rgba(255, 255, 255, .085);
+    box-shadow: 0 26px 50px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+  }
+  .cardA, .cardB { width: 100%; border-radius: 24px; padding: 16px 20px 12px; }
+  .cap {
+    margin-top: 8px; text-align: center; font-size: 15px; font-weight: 500;
+    color: rgba(240, 244, 250, .93); text-shadow: 0 1px 6px rgba(0, 0, 0, .35);
+  }
+
+  .files { display: flex; flex-direction: column; gap: 5px; }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 11px; min-width: 0; }
+  .frow.new { background: rgba(90, 160, 255, .14); box-shadow: inset 0 0 0 1px rgba(120, 180, 255, .34); }
+  .frow.pulse { animation: rowpulse 1.1s ease-out 2; }
+  @keyframes rowpulse {
+    0% { box-shadow: inset 0 0 0 1px rgba(120, 180, 255, .34), 0 0 0 0 rgba(120, 180, 255, .5); }
+    100% { box-shadow: inset 0 0 0 1px rgba(120, 180, 255, .34), 0 0 22px 5px rgba(120, 180, 255, 0); }
+  }
+  .badge {
+    flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+    color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 8px -4px rgba(0, 0, 0, .5);
+  }
+  .badge.w   { background: linear-gradient(150deg, #2b7cd3, #185abd); }
+  .badge.x   { background: linear-gradient(150deg, #21a366, #107c41); }
+  .badge.p   { background: linear-gradient(150deg, #e06a3b, #b7471f); }
+  .badge.pdf { background: linear-gradient(150deg, #e5484d, #b32a30); }
+  .fname { flex: 1; min-width: 0; font-size: 13px; color: rgba(238, 242, 248, .93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ftag { flex: none; font-size: 10px; font-weight: 600; color: #a6d2ff; white-space: nowrap; }
+  .more { margin-top: 7px; text-align: center; font-size: 11.5px; color: rgba(235, 240, 248, .42); }
+
+  .pill {
+    display: none; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 12px;
+    border-radius: 999px; overflow: hidden; white-space: nowrap; flex: none;
+  }
+  .pill .glyph { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; color: #a9d3ff; background: rgba(110, 160, 255, .16); }
+  .pill .ptitle { font-size: 13px; font-weight: 500; color: rgba(240, 244, 250, .95); }
+  .cnt { font-size: 11px; font-weight: 600; color: #a4b0c6; background: rgba(255, 255, 255, .07); padding: 1px 8px; border-radius: 999px; }
+  .newdot { width: 7px; height: 7px; border-radius: 50%; background: #6fb1ff; box-shadow: 0 0 9px rgba(110, 170, 255, .9); }
+
+  .cardB .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 6px; justify-items: center; padding: 2px 0; }
+  .app {
+    position: relative; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+    color: rgba(255, 255, 255, .96); font-weight: 700; font-size: 15px; letter-spacing: -0.02em;
+    box-shadow: 0 8px 16px -8px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .26);
+  }
+  .c-vscode { background: linear-gradient(150deg, #1fa1f2, #0b6fd0); }
+  .c-github { background: linear-gradient(150deg, #454d5c, #22262e); }
+  .c-term   { background: linear-gradient(150deg, #3c4455, #171a21); }
+  .c-docker { background: linear-gradient(150deg, #2b9cf0, #0c64b0); }
+  .c-post   { background: linear-gradient(150deg, #ff8f63, #f15a24); }
+  .c-figma  { background: linear-gradient(150deg, #3d3d3d, #181818); }
+
+  .ghost {
+    position: absolute; z-index: 20; display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px 6px 8px; border-radius: 12px;
+    background: rgba(22, 26, 36, .88); border: 1px solid rgba(120, 180, 255, .38);
+    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .8);
+    font-size: 12.5px; color: #eef2f9; white-space: nowrap; pointer-events: none;
+  }
+  .ghost .badge { width: 24px; height: 24px; border-radius: 7px; font-size: 8.5px; }
+
+  .toast {
+    display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 14px;
+    background: rgba(22, 26, 36, .72); border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 14px 30px -20px rgba(0, 0, 0, .8);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  }
+  .toast .spark { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(150deg, rgba(110, 170, 255, .28), rgba(110, 170, 255, .10)); color: #a9d3ff; font-size: 14px; }
+  .toast .t1 { font-size: 12px; color: #f0f4fa; font-weight: 500; white-space: nowrap; }
+  .toast .t2 { font-size: 10.5px; color: rgba(220, 228, 242, .55); margin-top: 1px; white-space: nowrap; }
+
+  .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 22px; }
+  .note { background: #10131a; border: 1px solid rgba(255, 255, 255, .06); border-radius: 14px; padding: 13px 16px; font-size: 13px; line-height: 1.55; color: #b3bdd1; }
+  .note b { display: block; color: #eef2f9; font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
+  @media (max-width: 900px) { .notes { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <div class="eyebrow">макет · 06 · анимации</div>
+    <h1>Анимации: живой прототип</h1>
+    <p class="sub">Статичные картинки не показывают движение, поэтому вот два главных сценария в работе. <b>Нажми кнопки под заголовком</b> — и покрути туда-сюда: где быстрее, где мягче, где не так — скажешь.</p>
+  </header>
+
+  <div class="controls">
+    <button class="ctl primary" id="btnFile">✦ Прилетел новый файл</button>
+    <button class="ctl" id="btnCollapse">Свернуть «Документы»</button>
+    <button class="ctl" id="btnReset">Сброс</button>
+    <span class="ctl-hint">Сценарий: скан упал на стол → агент кладёт его в «Документы».</span>
+  </div>
+
+  <div class="desk-wrap">
+    <div class="desk" id="desk">
+      <div class="lane" id="lane"></div>
+      <div class="area">
+        <div class="stack">
+
+          <div class="slide" id="slideA">
+            <div class="cardA glass" id="cardA">
+              <div class="files">
+                <div class="frow"><span class="badge w">W</span><span class="fname">Договор_аренды_финал.docx</span></div>
+                <div class="frow"><span class="badge x">X</span><span class="fname">Смета_2027.xlsx</span></div>
+                <div class="frow"><span class="badge p">P</span><span class="fname">Защита_проекта.pptx</span></div>
+                <div class="frow"><span class="badge pdf">PDF</span><span class="fname">Отчёт_за_ноябрь.pdf</span></div>
+              </div>
+              <div class="more">ещё 7 файлов</div>
+            </div>
+            <div class="cap">Документы</div>
+          </div>
+
+          <div class="pill glass" id="pill">
+            <span class="glyph">▤</span><span class="ptitle">Документы</span><span class="cnt">12</span><span class="newdot" id="pillDot"></span>
+          </div>
+
+          <div class="slide">
+            <div class="cardB glass">
+              <div class="apps">
+                <div class="app c-vscode">‹›</div>
+                <div class="app c-github" style="font-size:12px">GH</div>
+                <div class="app c-term" style="font-family:Consolas,monospace;font-size:12px">&gt;_</div>
+                <div class="app c-docker">D</div>
+                <div class="app c-post">P</div>
+                <div class="app c-figma">F</div>
+              </div>
+            </div>
+            <div class="cap">Разработка</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes">
+    <div class="note"><b>Прилёт нового файла (≈ 0,7 с)</b>Чип файла вспыхивает в ленте уведомлений, летит по дуге в карточку и растворяется в ней; строка раскрывается сверху (0,28 с), пульсирует два раза, выезжает тост. Соседние карточки плавно съезжают, ничего не прыгает.</div>
+    <div class="note"><b>Сворачивание (≈ 0,25–0,3 с)</b>Карточка утекает вверх и растворяется, на её месте выезжает пилюля; соседние карточки подтягиваются сами, потому что всё в потоке. Разворот — зеркально. На пилюле загорается синяя точка «есть новое».</div>
+    <div class="note"><b>Принципы движения</b>120–300 мс на микро-действия, до 700 мс на «полёт»; кривая ease-out (0.2, 0.8, 0.2, 1); ничего не двигается без причины. В настройках — скорость: обычно / быстро / выкл, плюс уважаем системное «уменьшить движение».</div>
+    <div class="note"><b>Что ещё анимируем</b>Появление карточек при запуске (стаггер 30 мс), подъём при наведении, подсветка цели при перетаскивании, пульс новой плитки, «пилюля» при дропе на неё, оверлей поиска, диалог создания категории, панель «⋯».</div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var btnFile = document.getElementById('btnFile');
+  var btnCollapse = document.getElementById('btnCollapse');
+  var btnReset = document.getElementById('btnReset');
+  var EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+  var collapsed = false, animating = false, fileAdded = false;
+
+  function syncBtn() {
+    btnCollapse.textContent = collapsed ? 'Развернуть «Документы»' : 'Свернуть «Документы»';
+  }
+
+  btnReset.addEventListener('click', function () { location.reload(); });
+
+  btnCollapse.addEventListener('click', function () {
+    if (animating) return;
+    if (collapsed) expand(); else collapse();
+  });
+
+  function collapse() {
+    animating = true;
+    var slide = document.getElementById('slideA');
+    var pill = document.getElementById('pill');
+    var h = slide.getBoundingClientRect().height;
+    slide.style.overflow = 'hidden';
+    var a = slide.animate(
+      [{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
+      { duration: 240, easing: EASE, fill: 'forwards' }
+    );
+    pill.style.display = 'inline-flex';
+    var b = pill.animate(
+      [{ height: '0px', opacity: 0, transform: 'scale(.92)' }, { height: '40px', opacity: 1, transform: 'scale(1)' }],
+      { duration: 220, delay: 70, easing: EASE, fill: 'both' }
+    );
+    Promise.all([a.finished, b.finished]).then(function () {
+      slide.style.display = 'none';
+      slide.style.overflow = '';
+      a.cancel();
+      pill.style.height = ''; pill.style.opacity = ''; pill.style.transform = '';
+      b.cancel();
+      collapsed = true; animating = false; syncBtn();
+    }).catch(function () { animating = false; });
+  }
+
+  function expand() {
+    animating = true;
+    var slide = document.getElementById('slideA');
+    var pill = document.getElementById('pill');
+    slide.style.display = '';
+    slide.style.overflow = 'hidden';
+    slide.style.height = 'auto';
+    slide.style.opacity = '1';
+    var h = slide.getBoundingClientRect().height;
+    slide.style.height = '0px';
+    slide.style.opacity = '0';
+    var a = slide.animate(
+      [{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }],
+      { duration: 260, delay: 60, easing: EASE, fill: 'both' }
+    );
+    var b = pill.animate(
+      [{ height: '40px', opacity: 1, transform: 'scale(1)' }, { height: '0px', opacity: 0, transform: 'scale(.92)' }],
+      { duration: 180, easing: 'ease-in', fill: 'forwards' }
+    );
+    Promise.all([a.finished, b.finished]).then(function () {
+      slide.style.height = ''; slide.style.opacity = ''; slide.style.overflow = '';
+      a.cancel();
+      pill.style.display = 'none';
+      b.cancel();
+      collapsed = false; animating = false; syncBtn();
+    }).catch(function () { animating = false; });
+  }
+
+  function showToast() {
+    var lane = document.getElementById('lane');
+    var t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = '<div class="spark">✦</div><div><div class="t1">scan_2026_12_28.pdf → в «Документы»</div><div class="t2">правила не опознали · решил агент по имени, уверенность 82%</div></div>';
+    lane.appendChild(t);
+    t.animate(
+      [{ opacity: 0, transform: 'translateX(28px) scale(.96)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }],
+      { duration: 240, easing: EASE }
+    );
+    setTimeout(function () {
+      var out = t.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      out.finished.then(function () { t.remove(); }).catch(function () { t.remove(); });
+    }, 5200);
+  }
+
+  function insertRow() {
+    var files = document.querySelector('#cardA .files');
+    var row = document.createElement('div');
+    row.className = 'frow new';
+    row.innerHTML = '<span class="badge pdf">PDF</span><span class="fname">scan_2026_12_28.pdf</span><span class="ftag">агент · 0.82</span>';
+    row.style.height = '0px'; row.style.paddingTop = '0px'; row.style.paddingBottom = '0px'; row.style.opacity = '0'; row.style.overflow = 'hidden';
+    files.prepend(row);
+    var anim = row.animate([
+      { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateY(-4px)' },
+      { height: '38px', paddingTop: '5px', paddingBottom: '5px', opacity: 1, transform: 'translateY(0)' }
+    ], { duration: 280, easing: EASE, fill: 'both' });
+    anim.finished.then(function () {
+      row.style.height = ''; row.style.paddingTop = ''; row.style.paddingBottom = ''; row.style.opacity = ''; row.style.overflow = ''; row.style.transform = '';
+      anim.cancel();
+      row.classList.add('pulse');
+      setTimeout(function () { row.classList.remove('pulse'); }, 2400);
+    }).catch(function () {});
+  }
+
+  btnFile.addEventListener('click', function () {
+    if (fileAdded) return;
+    fileAdded = true;
+    btnFile.disabled = true;
+    var desk = document.getElementById('desk');
+    var card = document.getElementById('cardA');
+    var dr = desk.getBoundingClientRect();
+    var cr = card.getBoundingClientRect();
+    var startL = dr.width - 280, startT = 14;
+    var targetL = cr.left - dr.left + 40, targetT = cr.top - dr.top + 62;
+    var ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    ghost.innerHTML = '<span class="badge pdf">PDF</span><span>scan_2026_12_28.pdf</span>';
+    ghost.style.left = startL + 'px'; ghost.style.top = startT + 'px';
+    desk.appendChild(ghost);
+    var dx = targetL - startL, dy = targetT - startT;
+    var anim = ghost.animate([
+      { transform: 'translate(0,0) scale(.9)', opacity: 0 },
+      { transform: 'translate(0,0) scale(1)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(' + (dx * 0.55) + 'px, ' + (dy * 0.25 - 18) + 'px) scale(.85)', opacity: .95, offset: 0.62 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.5)', opacity: 0 }
+    ], { duration: 680, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+    anim.finished.then(function () {
+      ghost.remove();
+      insertRow();
+      card.animate([
+        { boxShadow: '0 0 0 0 rgba(120,180,255,.5), 0 26px 50px -30px rgba(0,0,0,.85)' },
+        { boxShadow: '0 0 0 10px rgba(120,180,255,0), 0 26px 50px -30px rgba(0,0,0,.85)' }
+      ], { duration: 650, easing: 'ease-out' });
+      showToast();
+    }).catch(function () { ghost.remove(); });
+  });
+})();
+</script>
+</body>
+</html>

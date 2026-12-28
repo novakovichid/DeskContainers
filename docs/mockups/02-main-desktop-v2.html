@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 02 — карточки настройки и уведомления</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #08090c;
+    color: #eef1f6;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1340px; margin: 0 auto; padding: 26px 24px 60px; }
+
+  .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #7f8aa3; margin-bottom: 8px; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 6px; }
+  .sub { color: #9aa4b8; font-size: 14px; line-height: 1.5; margin: 0 0 20px; max-width: 860px; }
+  .sub b { color: #cdd7e8; font-weight: 600; }
+
+  /* ====== DESKTOP ====== */
+  .desktop-wrap {
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .07);
+  }
+  .desktop-scroll { overflow-x: auto; }
+  .desktop {
+    position: relative;
+    min-width: 1120px;
+    aspect-ratio: 16 / 10;
+    padding: 14px 54px 62px;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(55% 55% at 88% 80%, rgba(255, 138, 60, .40), transparent 70%),
+      radial-gradient(50% 55% at 100% 12%, rgba(40, 120, 200, .32), transparent 70%),
+      radial-gradient(70% 70% at 4% 6%, rgba(28, 72, 140, .55), transparent 65%),
+      radial-gradient(45% 45% at 40% 108%, rgba(130, 64, 22, .35), transparent 70%),
+      linear-gradient(135deg, #0d1523 0%, #0b1220 45%, #1a1410 100%);
+  }
+
+  /* upper lane for notifications: nothing floats over the cards anymore */
+  .toplane {
+    flex: none;
+    height: 46px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px 6px 8px;
+    border-radius: 14px;
+    background: rgba(22, 26, 36, .72);
+    border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 14px 30px -20px rgba(0, 0, 0, .8);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  .toast .spark {
+    width: 26px; height: 26px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(150deg, rgba(110, 170, 255, .28), rgba(110, 170, 255, .10));
+    color: #a9d3ff; font-size: 14px;
+  }
+  .toast .t1 { font-size: 12px; color: #f0f4fa; font-weight: 500; white-space: nowrap; }
+  .toast .t2 { font-size: 10.5px; color: rgba(220, 228, 242, .55); margin-top: 1px; white-space: nowrap; }
+
+  .grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: 1fr 1fr;
+    column-gap: 36px;
+    row-gap: 14px;
+    min-height: 0;
+  }
+  .slot { display: flex; flex-direction: column; min-height: 0; }
+
+  .card {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border-radius: 26px;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: linear-gradient(160deg, rgba(46, 52, 66, .56), rgba(20, 23, 31, .50));
+    border: 1px solid rgba(255, 255, 255, .085);
+    box-shadow: 0 26px 50px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+  }
+  .card.focus {
+    border-color: rgba(130, 180, 255, .5);
+    box-shadow: 0 0 0 3px rgba(110, 160, 255, .16), 0 26px 50px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .card.inbox {
+    border: 1px dashed rgba(255, 190, 90, .34);
+    background: linear-gradient(160deg, rgba(64, 50, 30, .44), rgba(24, 21, 16, .42));
+  }
+  .dots {
+    position: absolute;
+    top: 11px; right: 12px;
+    width: 26px; height: 26px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    color: rgba(255, 255, 255, .5);
+    background: rgba(255, 255, 255, .06);
+    font-size: 15px; line-height: 1;
+    letter-spacing: 1px;
+  }
+  .card.focus .dots { color: #cfe2ff; background: rgba(110, 160, 255, .2); }
+
+  .cap {
+    margin-top: 9px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: .005em;
+    color: rgba(240, 244, 250, .93);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .35);
+  }
+  .chip {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .11);
+    color: rgba(255, 255, 255, .72);
+  }
+  .chip.amber { background: rgba(255, 176, 64, .14); color: #ffc46b; border: 1px solid rgba(255, 176, 64, .28); }
+
+  /* apps */
+  .apps {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-content: center;
+    justify-items: center;
+    row-gap: 28px;
+  }
+  .app {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, .96);
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    box-shadow: 0 10px 20px -8px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 -8px 14px -8px rgba(0, 0, 0, .35);
+  }
+  .app img { position: absolute; width: 33px; height: 33px; left: 11.5px; top: 11.5px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+  .mono.mono-sm { font-size: 13px; }
+  .mono.mono-xs { font-size: 11px; letter-spacing: 0; }
+
+  .c-vscode { background: linear-gradient(150deg, #1fa1f2, #0b6fd0); }
+  .c-github { background: linear-gradient(150deg, #454d5c, #22262e); }
+  .c-term   { background: linear-gradient(150deg, #3c4455, #171a21); }
+  .c-docker { background: linear-gradient(150deg, #2b9cf0, #0c64b0); }
+  .c-post   { background: linear-gradient(150deg, #ff8f63, #f15a24); }
+  .c-figma  { background: linear-gradient(150deg, #3d3d3d, #181818); }
+  .c-steam  { background: linear-gradient(150deg, #2f6a96, #12283c); }
+  .c-epic   { background: linear-gradient(150deg, #3e3e3e, #121212); }
+  .c-discord{ background: linear-gradient(150deg, #7280f7, #4752c4); }
+  .c-spotify{ background: linear-gradient(150deg, #2ad06c, #0e8a3d); }
+  .c-tg     { background: linear-gradient(150deg, #3fb9f2, #0b84c4); }
+  .c-gog    { background: linear-gradient(150deg, #7a5cd6, #3a2478); }
+
+  /* file rows */
+  .files { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 11px; min-width: 0; }
+  .frow.new { background: rgba(90, 160, 255, .14); box-shadow: inset 0 0 0 1px rgba(120, 180, 255, .34); }
+  .badge {
+    flex: none; width: 28px; height: 28px; border-radius: 8px;
+    display: grid; place-items: center;
+    color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 8px -4px rgba(0, 0, 0, .5);
+  }
+  .badge.w   { background: linear-gradient(150deg, #2b7cd3, #185abd); }
+  .badge.x   { background: linear-gradient(150deg, #21a366, #107c41); }
+  .badge.p   { background: linear-gradient(150deg, #e06a3b, #b7471f); }
+  .badge.pdf { background: linear-gradient(150deg, #e5484d, #b32a30); }
+  .badge.zip { background: linear-gradient(150deg, #8a93a6, #5a6376); }
+  .badge.png { background: linear-gradient(150deg, #9b6be0, #6b3fc0); }
+  .fname { flex: 1; min-width: 0; font-size: 13px; color: rgba(238, 242, 248, .93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ftag { flex: none; font-size: 10px; font-weight: 600; color: #a6d2ff; white-space: nowrap; }
+  .more { margin-top: 8px; text-align: center; font-size: 11.5px; color: rgba(235, 240, 248, .42); }
+
+  .inbox .frow { align-items: flex-start; padding: 7px 8px; }
+  .inbox .fcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .inbox .fsub { font-size: 10.5px; color: rgba(255, 220, 170, .58); line-height: 1.3; }
+  .inbox .hint { margin-top: 10px; text-align: center; font-size: 11px; color: #ffcf8e; opacity: .85; }
+
+  /* dock */
+  .dock {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(16, 19, 27, .66);
+    border: 1px solid rgba(255, 255, 255, .09);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    font-size: 12px;
+    color: rgba(232, 238, 248, .62);
+    white-space: nowrap;
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .8);
+  }
+  .dock .sep { width: 1px; height: 14px; background: rgba(255, 255, 255, .14); }
+  .dock .plus { color: #a9d3ff; }
+  .dock .k { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .5); }
+
+  /* ====== NOTES ====== */
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 28px; }
+  .note { background: #10131a; border: 1px solid rgba(255, 255, 255, .06); border-radius: 14px; padding: 13px 16px; font-size: 13px; line-height: 1.5; color: #b3bdd1; }
+  .note b { display: block; color: #eef2f9; font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
+
+  /* ====== SETTINGS ====== */
+  .set-head h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .set-head p { font-size: 13px; color: #8d99b0; margin: 0 0 14px; }
+  .set-wrap { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 1fr); gap: 18px; align-items: start; }
+
+  .panel {
+    background: #10131a;
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 18px;
+    padding: 16px 20px 10px;
+    box-shadow: 0 30px 60px -40px rgba(0, 0, 0, .8);
+  }
+  .panel-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; }
+  .p-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(110, 160, 255, .16); color: #a9d3ff; font-size: 14px; }
+  .p-title { font-size: 14px; font-weight: 600; }
+  .p-sub { font-size: 11px; color: #7f8aa3; margin-top: 1px; }
+  .p-x { margin-left: auto; color: #6f7a90; font-size: 15px; }
+
+  .prow { display: grid; grid-template-columns: 148px 1fr; align-items: center; column-gap: 14px; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, .055); }
+  .pl { font-size: 12.5px; color: #93a0b8; }
+  .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .seg { display: inline-flex; background: #171c27; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg span { font-size: 12px; padding: 4px 13px; border-radius: 8px; color: #8794ab; }
+  .seg span.on { background: rgba(90, 140, 255, .24); color: #d6e5ff; box-shadow: inset 0 0 0 1px rgba(120, 180, 255, .35); }
+
+  .select { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; background: #171c27; padding: 6px 12px; border-radius: 10px; font-size: 12px; color: #d6deec; min-width: 150px; }
+  .select i { font-style: normal; color: #6f7a90; font-size: 10px; }
+
+  .stepper { display: inline-flex; align-items: center; background: #171c27; border-radius: 10px; padding: 2px; gap: 2px; }
+  .stepper span { width: 26px; height: 24px; display: grid; place-items: center; font-size: 13px; color: #8794ab; }
+  .stepper b { min-width: 26px; text-align: center; font-size: 12.5px; font-weight: 600; color: #eef2f9; }
+  .note-inline { font-size: 11.5px; color: #6f7a90; }
+
+  .area { background: #171c27; border-radius: 10px; padding: 9px 12px; font-size: 12.5px; color: #d6deec; line-height: 1.45; }
+  .area small { color: #6f7a90; font-size: 11px; }
+
+  .pchip { font-size: 11.5px; padding: 4px 9px; border-radius: 8px; background: #1b2230; color: #a9c4ee; border: 1px solid rgba(120, 180, 255, .18); }
+  .pchip.add { background: transparent; border-style: dashed; color: #8d99b0; border-color: rgba(255, 255, 255, .16); }
+
+  .side {
+    background: #10131a;
+    border: 1px solid rgba(255, 255, 255, .06);
+    border-radius: 18px;
+    padding: 16px 18px;
+  }
+  .side h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: #dfe6f3; }
+  .side ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .side li { font-size: 12.5px; color: #93a0b8; line-height: 1.45; padding-left: 14px; position: relative; }
+  .side li::before { content: ""; position: absolute; left: 0; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: #5a8cff; opacity: .7; }
+  .side li b { color: #cdd7e8; font-weight: 600; }
+
+  @media (max-width: 1000px) {
+    .notes { grid-template-columns: 1fr; }
+    .set-wrap { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <div class="eyebrow">макет · 02</div>
+    <h1>Рабочий стол из умных карточек</h1>
+    <p class="sub"><b>Что поправил:</b> уведомление переехало в отдельную строку над карточками и больше ничего не перекрывает. Гибрид — вид по умолчанию; у каждой карточки есть свои настройки (нажми «⋯» на «Документах» — она подсвечена).</p>
+  </header>
+
+  <div class="desktop-wrap">
+    <div class="desktop-scroll">
+      <div class="desktop">
+
+        <div class="toplane">
+          <div class="toast">
+            <div class="spark">✦</div>
+            <div>
+              <div class="t1">scan_2026_12_28.pdf → в «Документы»</div>
+              <div class="t2">правила не опознали · решил агент по имени, уверенность 82%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid">
+
+          <!-- 1. разработка -->
+          <div class="slot">
+            <div class="card">
+              <div class="dots">⋯</div>
+              <div class="apps">
+                <div class="app c-vscode"><span class="mono" style="font-size:21px;letter-spacing:-2px">‹›</span><img src="https://cdn.simpleicons.org/visualstudiocode/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-github"><span class="mono mono-sm">GH</span><img src="https://cdn.simpleicons.org/github/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-term"><span class="mono mono-sm" style="font-family:Consolas,monospace">&gt;_</span></div>
+                <div class="app c-docker"><span class="mono">D</span><img src="https://cdn.simpleicons.org/docker/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-post"><span class="mono">P</span><img src="https://cdn.simpleicons.org/postman/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-figma"><span class="mono">F</span><img src="https://cdn.simpleicons.org/figma/white" alt="" onerror="this.remove()"></div>
+              </div>
+            </div>
+            <div class="cap">Разработка</div>
+          </div>
+
+          <!-- 2. документы -->
+          <div class="slot">
+            <div class="card focus">
+              <div class="dots">⋯</div>
+              <div class="files">
+                <div class="frow"><span class="badge w">W</span><span class="fname">Договор_аренды_финал.docx</span></div>
+                <div class="frow"><span class="badge x">X</span><span class="fname">Смета_2027.xlsx</span></div>
+                <div class="frow"><span class="badge p">P</span><span class="fname">Защита_проекта.pptx</span></div>
+                <div class="frow"><span class="badge pdf">PDF</span><span class="fname">Отчёт_за_ноябрь.pdf</span></div>
+                <div class="frow new"><span class="badge pdf">PDF</span><span class="fname">scan_2026_12_28.pdf</span><span class="ftag">агент · 0.82</span></div>
+              </div>
+              <div class="more">ещё 7 файлов</div>
+            </div>
+            <div class="cap">Документы</div>
+          </div>
+
+          <!-- 3. загрузки (портал) -->
+          <div class="slot">
+            <div class="card">
+              <div class="dots">⋯</div>
+              <div class="files">
+                <div class="frow"><span class="badge w">W</span><span class="fname">КП_для_Романовых.docx</span></div>
+                <div class="frow"><span class="badge zip">ZIP</span><span class="fname">project-files.zip</span></div>
+                <div class="frow"><span class="badge png">PNG</span><span class="fname">scheme_v3.png</span></div>
+                <div class="frow"><span class="badge x">X</span><span class="fname">бюджет_2027_черновик.xlsx</span></div>
+              </div>
+              <div class="more">ещё 42 объекта · живое зеркало папки</div>
+            </div>
+            <div class="cap">Загрузки <span class="chip">портал</span></div>
+          </div>
+
+          <!-- 4. досуг -->
+          <div class="slot">
+            <div class="card">
+              <div class="dots">⋯</div>
+              <div class="apps">
+                <div class="app c-steam"><span class="mono">S</span><img src="https://cdn.simpleicons.org/steam/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-epic"><span class="mono mono-sm">EP</span><img src="https://cdn.simpleicons.org/epicgames/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-discord"><span class="mono">D</span><img src="https://cdn.simpleicons.org/discord/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-spotify"><span class="mono">♪</span><img src="https://cdn.simpleicons.org/spotify/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-tg"><span class="mono mono-sm">TG</span><img src="https://cdn.simpleicons.org/telegram/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-gog"><span class="mono mono-xs">GOG</span></div>
+              </div>
+            </div>
+            <div class="cap">Досуг</div>
+          </div>
+
+          <!-- 5. неразобранное -->
+          <div class="slot">
+            <div class="card inbox">
+              <div class="dots">⋯</div>
+              <div class="files">
+                <div class="frow">
+                  <span class="badge zip">ZIP</span>
+                  <div class="fcol"><span class="fname">client_photos.zip</span><span class="fsub">не понял, что это</span></div>
+                </div>
+                <div class="frow">
+                  <span class="badge png">PNG</span>
+                  <div class="fcol"><span class="fname">IMG_2041.png</span><span class="fsub">похоже на скрин, но не уверен</span></div>
+                </div>
+              </div>
+              <div class="hint">Перетащи в нужную карточку — запомню правило</div>
+            </div>
+            <div class="cap">Неразобранное <span class="chip amber">2 ждут</span></div>
+          </div>
+
+          <!-- 6. новая категория -->
+          <div class="slot">
+            <div class="card" style="border-style:dashed;border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.02);align-items:center;justify-content:center;gap:10px;">
+              <div style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);font-size:22px;font-weight:300;">＋</div>
+              <div style="font-size:13px;color:rgba(235,240,248,.55);text-align:center;line-height:1.45;">Новая категория<br><span style="font-size:11.5px;color:rgba(235,240,248,.38)">назови и опиши словами —</span><br><span style="font-size:11.5px;color:rgba(235,240,248,.38)">остальное сделает сортировка</span></div>
+            </div>
+            <div class="cap" style="opacity:.55">＋ категория</div>
+          </div>
+
+        </div>
+
+        <div class="dock">
+          <span>⌕&nbsp; Поиск по столу</span>
+          <span class="k">Ctrl K</span>
+          <span class="sep"></span>
+          <span class="plus">＋ Категория</span>
+          <span class="sep"></span>
+          <span>Правила</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <section class="notes">
+    <div class="note"><b>Уведомления — своя строка</b>Живут над карточками и не перекрывают содержимое. Исчезают сами через несколько секунд; история — по клику.</div>
+    <div class="note"><b>Гибрид — по умолчанию</b>Приложения показываются плиткой, файлы — списком. Но у каждой карточки вид можно сменить: целиком или отдельно для файлов и приложений.</div>
+    <div class="note"><b>Настройки — у карточки</b>Кнопка «⋯» в углу (или правый клик): вид, размер значков, сколько показывать, сортировка, подпись, описание для агента и правила.</div>
+  </section>
+
+  <section class="set">
+    <div class="set-head">
+      <h2>Настройки карточки «Документы»</h2>
+      <p>Так выглядит панель, которая открывается по «⋯» на карточке. Ниже — её набросок.</p>
+    </div>
+
+    <div class="set-wrap">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="p-ico">▦</div>
+          <div>
+            <div class="p-title">Документы</div>
+            <div class="p-sub">категория · 12 файлов · обновлено только что</div>
+          </div>
+          <div class="p-x">✕</div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Вид</div>
+          <div class="ctl">
+            <div class="seg"><span>Плитка</span><span>Список</span><span class="on">Гибрид</span></div>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Гибрид: части</div>
+          <div class="ctl">
+            <span class="select">приложения — плитка <i>▾</i></span>
+            <span class="select">файлы — список <i>▾</i></span>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Размер значков</div>
+          <div class="ctl">
+            <div class="seg"><span>S</span><span class="on">M</span><span>L</span></div>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">В карточке видно</div>
+          <div class="ctl">
+            <div class="stepper"><span>−</span><b>5</b><span>＋</span></div>
+            <span class="note-inline">остальное — в «ещё 7»</span>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Сортировка</div>
+          <div class="ctl">
+            <span class="select" style="min-width:190px">новые сверху <i>▾</i></span>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Подпись</div>
+          <div class="ctl">
+            <div class="seg"><span class="on">Под карточкой</span><span>Внутри</span><span>Скрыть</span></div>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Описание для агента</div>
+          <div class="ctl">
+            <div class="area" style="width:100%">Договоры, сметы, отчёты, сканы и другие документы.<br><small>Агенту уходит только имя файла — для пилота.</small></div>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="pl">Правила без агента</div>
+          <div class="ctl">
+            <span class="pchip">*.docx</span><span class="pchip">*.xlsx</span><span class="pchip">*.pptx</span><span class="pchip">*.pdf</span><span class="pchip">«отчёт»</span><span class="pchip">«договор»</span><span class="pchip add">＋ правило</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h3>Что ещё настраивается у всего стола</h3>
+        <ul>
+          <li><b>Стекло:</b> прозрачность, размытие, радиус, обводка, тень</li>
+          <li><b>Цвета:</b> акцент, подписи, подсветка нового</li>
+          <li><b>Раскладка:</b> сколько карточек в ряду, отступы, размер карточек</li>
+          <li><b>Порядок:</b> перетаскиванием за подпись, сетка прилипает к краям</li>
+          <li><b>Агент:</b> модель и ключ API, порог уверенности (ниже — в «Неразобранное»)</li>
+          <li><b>Портал:</b> какая папка, что показывать (все / только новые / фильтр)</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

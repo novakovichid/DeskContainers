@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет 01 — рабочий стол из умных карточек</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #08090c;
+    color: #eef1f6;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1340px; margin: 0 auto; padding: 26px 24px 60px; }
+
+  .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #7f8aa3; margin-bottom: 8px; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 6px; }
+  .sub { color: #9aa4b8; font-size: 14px; line-height: 1.5; margin: 0 0 20px; max-width: 820px; }
+
+  /* ====== DESKTOP ====== */
+  .desktop-wrap {
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .07);
+  }
+  .desktop-scroll { overflow-x: auto; }
+  .desktop {
+    position: relative;
+    min-width: 1120px;
+    aspect-ratio: 16 / 10;
+    padding: 46px 54px 70px;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(55% 55% at 88% 80%, rgba(255, 138, 60, .40), transparent 70%),
+      radial-gradient(50% 55% at 100% 12%, rgba(40, 120, 200, .32), transparent 70%),
+      radial-gradient(70% 70% at 4% 6%, rgba(28, 72, 140, .55), transparent 65%),
+      radial-gradient(45% 45% at 40% 108%, rgba(130, 64, 22, .35), transparent 70%),
+      linear-gradient(135deg, #0d1523 0%, #0b1220 45%, #1a1410 100%);
+  }
+
+  .grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: 1fr 1fr;
+    column-gap: 36px;
+    row-gap: 16px;
+    min-height: 0;
+  }
+  .slot { display: flex; flex-direction: column; min-height: 0; }
+
+  .card {
+    flex: 1;
+    min-height: 0;
+    border-radius: 26px;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: linear-gradient(160deg, rgba(46, 52, 66, .56), rgba(20, 23, 31, .50));
+    border: 1px solid rgba(255, 255, 255, .085);
+    box-shadow: 0 26px 50px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+  }
+  .card.inbox {
+    border: 1px dashed rgba(255, 190, 90, .34);
+    background: linear-gradient(160deg, rgba(64, 50, 30, .44), rgba(24, 21, 16, .42));
+  }
+
+  .cap {
+    margin-top: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: .005em;
+    color: rgba(240, 244, 250, .93);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .35);
+  }
+  .chip {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .11);
+    color: rgba(255, 255, 255, .72);
+  }
+  .chip.amber { background: rgba(255, 176, 64, .14); color: #ffc46b; border: 1px solid rgba(255, 176, 64, .28); }
+
+  /* apps */
+  .apps {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-content: center;
+    justify-items: center;
+    row-gap: 30px;
+  }
+  .app {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, .96);
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    box-shadow: 0 10px 20px -8px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 -8px 14px -8px rgba(0, 0, 0, .35);
+  }
+  .app img {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    left: 12px;
+    top: 12px;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3));
+  }
+  .mono.mono-sm { font-size: 13px; }
+  .mono.mono-xs { font-size: 11px; letter-spacing: 0; }
+
+  .c-vscode { background: linear-gradient(150deg, #1fa1f2, #0b6fd0); }
+  .c-github { background: linear-gradient(150deg, #454d5c, #22262e); }
+  .c-term   { background: linear-gradient(150deg, #3c4455, #171a21); }
+  .c-docker { background: linear-gradient(150deg, #2b9cf0, #0c64b0); }
+  .c-post   { background: linear-gradient(150deg, #ff8f63, #f15a24); }
+  .c-figma  { background: linear-gradient(150deg, #3d3d3d, #181818); }
+  .c-steam  { background: linear-gradient(150deg, #2f6a96, #12283c); }
+  .c-epic   { background: linear-gradient(150deg, #3e3e3e, #121212); }
+  .c-discord{ background: linear-gradient(150deg, #7280f7, #4752c4); }
+  .c-spotify{ background: linear-gradient(150deg, #2ad06c, #0e8a3d); }
+  .c-tg     { background: linear-gradient(150deg, #3fb9f2, #0b84c4); }
+  .c-gog    { background: linear-gradient(150deg, #7a5cd6, #3a2478); }
+
+  /* file rows */
+  .files { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+  .frow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px;
+    border-radius: 11px;
+    min-width: 0;
+  }
+  .frow.new {
+    background: rgba(90, 160, 255, .14);
+    box-shadow: inset 0 0 0 1px rgba(120, 180, 255, .34);
+  }
+  .badge {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 8px -4px rgba(0, 0, 0, .5);
+  }
+  .badge.w   { background: linear-gradient(150deg, #2b7cd3, #185abd); }
+  .badge.x   { background: linear-gradient(150deg, #21a366, #107c41); }
+  .badge.p   { background: linear-gradient(150deg, #e06a3b, #b7471f); }
+  .badge.pdf { background: linear-gradient(150deg, #e5484d, #b32a30); }
+  .badge.zip { background: linear-gradient(150deg, #8a93a6, #5a6376); }
+  .badge.png { background: linear-gradient(150deg, #9b6be0, #6b3fc0); }
+  .fname {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: rgba(238, 242, 248, .93);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ftag { flex: none; font-size: 10px; font-weight: 600; color: #a6d2ff; white-space: nowrap; }
+  .more { margin-top: 8px; text-align: center; font-size: 11.5px; color: rgba(235, 240, 248, .42); }
+
+  .inbox .frow { align-items: flex-start; padding: 7px 8px; }
+  .inbox .fcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .inbox .fsub { font-size: 10.5px; color: rgba(255, 220, 170, .58); line-height: 1.3; }
+  .inbox .hint {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 11px;
+    color: #ffcf8e;
+    opacity: .85;
+  }
+
+  /* toast */
+  .toast {
+    position: absolute;
+    top: 16px;
+    right: 22px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px 9px 11px;
+    border-radius: 16px;
+    background: rgba(22, 26, 36, .78);
+    border: 1px solid rgba(255, 255, 255, .11);
+    box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .85);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  .toast .spark {
+    width: 28px; height: 28px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: linear-gradient(150deg, rgba(110, 170, 255, .28), rgba(110, 170, 255, .10));
+    color: #a9d3ff; font-size: 15px;
+  }
+  .toast .t1 { font-size: 12px; color: #f0f4fa; font-weight: 500; white-space: nowrap; }
+  .toast .t1 b { font-weight: 600; color: #a9d3ff; }
+  .toast .t2 { font-size: 10.5px; color: rgba(220, 228, 242, .55); margin-top: 1px; white-space: nowrap; }
+
+  /* dock */
+  .dock {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(16, 19, 27, .66);
+    border: 1px solid rgba(255, 255, 255, .09);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    font-size: 12px;
+    color: rgba(232, 238, 248, .62);
+    white-space: nowrap;
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .8);
+  }
+  .dock .sep { width: 1px; height: 14px; background: rgba(255, 255, 255, .14); }
+  .dock .plus { color: #a9d3ff; }
+  .dock .k { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .5); }
+
+  /* ====== NOTES ====== */
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 28px; }
+  .note {
+    background: #10131a;
+    border: 1px solid rgba(255, 255, 255, .06);
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #b3bdd1;
+  }
+  .note b { display: block; color: #eef2f9; font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
+
+  /* ====== QUESTION ====== */
+  .q h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .q .hint { font-size: 13px; color: #8d99b0; margin: 0 0 14px; }
+  .options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .option {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    background: #10131a;
+    border: 1.5px solid rgba(255, 255, 255, .09);
+    border-radius: 16px;
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .15s;
+    color: inherit;
+    font: inherit;
+  }
+  .option:hover { border-color: #5a8cff; transform: translateY(-1px); }
+  .option.selected { border-color: #6b9bff; background: rgba(64, 120, 255, .10); }
+  .option h3 { font-size: 14px; font-weight: 600; margin: 0; }
+  .option p { font-size: 12px; line-height: 1.45; color: #93a0b8; margin: 0; }
+
+  .pv {
+    height: 104px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #232a38, #141821);
+    border: 1px solid rgba(255, 255, 255, .07);
+    padding: 12px;
+    display: flex;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .mb { flex: none; width: 18px; height: 18px; border-radius: 5px; display: block; }
+  .mb.w { background: linear-gradient(150deg, #2b7cd3, #185abd); }
+  .mb.x { background: linear-gradient(150deg, #21a366, #107c41); }
+  .mb.pdf { background: linear-gradient(150deg, #e5484d, #b32a30); }
+  .mb.p { background: linear-gradient(150deg, #e06a3b, #b7471f); }
+  .s { display: block; height: 6px; border-radius: 3px; background: rgba(230, 236, 248, .32); }
+
+  .pv-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; align-content: center; justify-items: center; }
+  .pv-tiles .mt { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .pv-tiles .mb { width: 22px; height: 22px; border-radius: 6px; }
+  .pv-tiles .s { width: 28px; height: 5px; }
+
+  .pv-list { flex-direction: column; justify-content: center; gap: 8px; }
+  .pv-list .mr { display: flex; align-items: center; gap: 7px; }
+  .pv-list .s { flex: 1; height: 5px; }
+
+  .pv-hybrid { gap: 10px; }
+  .pv-hybrid .half { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; }
+  .pv-hybrid .apps-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; justify-content: center; }
+  .pv-hybrid .am { width: 18px; height: 18px; border-radius: 5px; display: block; margin: 0 auto; }
+  .pv-hybrid .am.a1 { background: linear-gradient(150deg, #1fa1f2, #0b6fd0); }
+  .pv-hybrid .am.a2 { background: linear-gradient(150deg, #454d5c, #22262e); }
+  .pv-hybrid .am.a3 { background: linear-gradient(150deg, #7280f7, #4752c4); }
+  .pv-hybrid .am.a4 { background: linear-gradient(150deg, #2ad06c, #0e8a3d); }
+  .pv-hybrid .mr { display: flex; align-items: center; gap: 6px; }
+  .pv-hybrid .mr .s { flex: 1; height: 5px; }
+  .pv-hybrid .vr { width: 1px; background: rgba(255, 255, 255, .09); }
+  .pv-hybrid .lbl { font-size: 8.5px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .32); text-align: center; }
+
+  @media (max-width: 900px) {
+    .notes, .options { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <div class="eyebrow">макет · 01</div>
+    <h1>Рабочий стол из умных карточек</h1>
+    <p class="sub">Шесть карточек вместо свалки: категории для приложений и файлов, портал в «Загрузки» и агент, который сам нашёл место новому скану. Стекло, подписи, размеры — всё настраивается; это только первый набросок.</p>
+  </header>
+
+  <div class="desktop-wrap">
+    <div class="desktop-scroll">
+      <div class="desktop">
+
+        <div class="toast">
+          <div class="spark">✦</div>
+          <div>
+            <div class="t1">scan_2026_12_28.pdf → в «Документы»</div>
+            <div class="t2">правила не опознали · решил агент по имени, уверенность 82%</div>
+          </div>
+        </div>
+
+        <div class="grid">
+
+          <!-- 1. разработка -->
+          <div class="slot">
+            <div class="card">
+              <div class="apps">
+                <div class="app c-vscode"><span class="mono" style="font-size:21px;letter-spacing:-2px">‹›</span><img src="https://cdn.simpleicons.org/visualstudiocode/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-github"><span class="mono mono-sm">GH</span><img src="https://cdn.simpleicons.org/github/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-term"><span class="mono mono-sm" style="font-family:Consolas,monospace">&gt;_</span></div>
+                <div class="app c-docker"><span class="mono">D</span><img src="https://cdn.simpleicons.org/docker/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-post"><span class="mono">P</span><img src="https://cdn.simpleicons.org/postman/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-figma"><span class="mono">F</span><img src="https://cdn.simpleicons.org/figma/white" alt="" onerror="this.remove()"></div>
+              </div>
+            </div>
+            <div class="cap">Разработка</div>
+          </div>
+
+          <!-- 2. документы -->
+          <div class="slot">
+            <div class="card">
+              <div class="files">
+                <div class="frow"><span class="badge w">W</span><span class="fname">Договор_аренды_финал.docx</span></div>
+                <div class="frow"><span class="badge x">X</span><span class="fname">Смета_2027.xlsx</span></div>
+                <div class="frow"><span class="badge p">P</span><span class="fname">Защита_проекта.pptx</span></div>
+                <div class="frow"><span class="badge pdf">PDF</span><span class="fname">Отчёт_за_ноябрь.pdf</span></div>
+                <div class="frow new"><span class="badge pdf">PDF</span><span class="fname">scan_2026_12_28.pdf</span><span class="ftag">агент · 0.82</span></div>
+              </div>
+              <div class="more">ещё 7 файлов</div>
+            </div>
+            <div class="cap">Документы</div>
+          </div>
+
+          <!-- 3. загрузки (портал) -->
+          <div class="slot">
+            <div class="card">
+              <div class="files">
+                <div class="frow"><span class="badge w">W</span><span class="fname">КП_для_Романовых.docx</span></div>
+                <div class="frow"><span class="badge zip">ZIP</span><span class="fname">project-files.zip</span></div>
+                <div class="frow"><span class="badge png">PNG</span><span class="fname">scheme_v3.png</span></div>
+                <div class="frow"><span class="badge x">X</span><span class="fname">бюджет_2027_черновик.xlsx</span></div>
+              </div>
+              <div class="more">ещё 42 объекта · живое зеркало папки</div>
+            </div>
+            <div class="cap">Загрузки <span class="chip">портал</span></div>
+          </div>
+
+          <!-- 4. досуг -->
+          <div class="slot">
+            <div class="card">
+              <div class="apps">
+                <div class="app c-steam"><span class="mono">S</span><img src="https://cdn.simpleicons.org/steam/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-epic"><span class="mono mono-sm">EP</span><img src="https://cdn.simpleicons.org/epicgames/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-discord"><span class="mono">D</span><img src="https://cdn.simpleicons.org/discord/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-spotify"><span class="mono">♪</span><img src="https://cdn.simpleicons.org/spotify/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-tg"><span class="mono mono-sm">TG</span><img src="https://cdn.simpleicons.org/telegram/white" alt="" onerror="this.remove()"></div>
+                <div class="app c-gog"><span class="mono mono-xs">GOG</span></div>
+              </div>
+            </div>
+            <div class="cap">Досуг</div>
+          </div>
+
+          <!-- 5. неразобранное -->
+          <div class="slot">
+            <div class="card inbox">
+              <div class="files">
+                <div class="frow">
+                  <span class="badge zip">ZIP</span>
+                  <div class="fcol"><span class="fname">client_photos.zip</span><span class="fsub">не понял, что это</span></div>
+                </div>
+                <div class="frow">
+                  <span class="badge png">PNG</span>
+                  <div class="fcol"><span class="fname">IMG_2041.png</span><span class="fsub">похоже на скрин, но не уверен</span></div>
+                </div>
+              </div>
+              <div class="hint">Перетащи в нужную карточку — запомню правило</div>
+            </div>
+            <div class="cap">Неразобранное <span class="chip amber">2 ждут</span></div>
+          </div>
+
+          <!-- 6. новая категория -->
+          <div class="slot">
+            <div class="card" style="border-style:dashed;border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.02);align-items:center;justify-content:center;gap:10px;">
+              <div style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);font-size:22px;font-weight:300;">＋</div>
+              <div style="font-size:13px;color:rgba(235,240,248,.55);text-align:center;line-height:1.45;">Новая категория<br><span style="font-size:11.5px;color:rgba(235,240,248,.38)">назови и опиши словами —</span><br><span style="font-size:11.5px;color:rgba(235,240,248,.38)">остальное сделает сортировка</span></div>
+            </div>
+            <div class="cap" style="opacity:.55">＋ категория</div>
+          </div>
+
+        </div>
+
+        <div class="dock">
+          <span>⌕&nbsp; Поиск по столу</span>
+          <span class="k">Ctrl K</span>
+          <span class="sep"></span>
+          <span class="plus">＋ Категория</span>
+          <span class="sep"></span>
+          <span>Правила</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <section class="notes">
+    <div class="note"><b>Категории — умные</b>Файлы и ярлыки остаются на своих местах, а в карточке показаны те, что подошли под правила или решение агента. Новый scan_… сам прилетел в «Документы».</div>
+    <div class="note"><b>Портал — это папка</b>«Загрузки» — живое зеркало папки на диске, как порталы в Fences. Ничего не копируется: положил файл в папку — он появился в карточке.</div>
+    <div class="note"><b>Неразобранное — честный буфер</b>Сюда падает всё, в чём агент не уверен. Перетащил файл в карточку — приложение запомнило и в следующий раз разложит само.</div>
+  </section>
+
+  <section class="q">
+    <h2>Файлы внутри категории — как показывать?</h2>
+    <p class="hint">В макете сейчас гибрид. Кликни вариант, который ближе, или напиши в чат, если нужно иначе.</p>
+
+    <div class="options">
+      <div class="option" data-choice="tile" onclick="toggleSelect(this)">
+        <div class="pv pv-tiles">
+          <div class="mt"><span class="mb w"></span><span class="s"></span></div>
+          <div class="mt"><span class="mb x"></span><span class="s"></span></div>
+          <div class="mt"><span class="mb pdf"></span><span class="s"></span></div>
+          <div class="mt"><span class="mb p"></span><span class="s"></span></div>
+          <div class="mt"><span class="mb pdf"></span><span class="s"></span></div>
+          <div class="mt"><span class="mb x"></span><span class="s"></span></div>
+        </div>
+        <h3>A · Плиткой, как приложения</h3>
+        <p>Иконка и подпись под ней. Ближе всего к референсу, но длинные имена обрезаются, а влезает меньше.</p>
+      </div>
+
+      <div class="option" data-choice="list" onclick="toggleSelect(this)">
+        <div class="pv pv-list">
+          <div class="mr"><span class="mb w"></span><span class="s" style="max-width:72%"></span></div>
+          <div class="mr"><span class="mb x"></span><span class="s" style="max-width:52%"></span></div>
+          <div class="mr"><span class="mb pdf"></span><span class="s" style="max-width:80%"></span></div>
+          <div class="mr"><span class="mb p"></span><span class="s" style="max-width:60%"></span></div>
+          <div class="mr"><span class="mb pdf"></span><span class="s" style="max-width:66%"></span></div>
+        </div>
+        <h3>B · Списком</h3>
+        <p>Строка: тип файла и полное имя. Читается лучше всего, помещается больше всего — но выглядит «таблично».</p>
+      </div>
+
+      <div class="option" data-choice="hybrid" onclick="toggleSelect(this)">
+        <div class="pv pv-hybrid">
+          <div class="half">
+            <div class="apps-mini">
+              <span class="am a1"></span><span class="am a2"></span>
+              <span class="am a3"></span><span class="am a4"></span>
+            </div>
+            <div class="lbl">приложения</div>
+          </div>
+          <div class="vr"></div>
+          <div class="half">
+            <div class="mr"><span class="mb w"></span><span class="s"></span></div>
+            <div class="mr"><span class="mb x"></span><span class="s"></span></div>
+            <div class="mr"><span class="mb pdf"></span><span class="s"></span></div>
+            <div class="mr"><span class="mb p"></span><span class="s"></span></div>
+            <div class="lbl">файлы</div>
+          </div>
+        </div>
+        <h3>C · Гибрид — как в макете</h3>
+        <p>Приложения — плиткой, как на референсе; файлы — списком. В одной карточке можно смешивать оба вида.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
