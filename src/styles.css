@@ -16,122 +16,15 @@ body {
   background-repeat: no-repeat;
   background-size: cover;
   color: #eef1f6;
-  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 
-#desktop {
-  position: fixed;
-  inset: 0;
-  padding: 46px 54px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+button {
+  font-family: inherit;
 }
 
-.sample {
-  width: 360px;
-}
-
-.card {
-  border-radius: 26px;
-  padding: 18px 22px 12px;
-  background: linear-gradient(160deg, rgba(46, 52, 66, 0.56), rgba(20, 23, 31, 0.5));
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  box-shadow:
-    0 26px 50px -30px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  backdrop-filter: blur(24px) saturate(140%);
-}
-
-.files {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.frow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 8px;
-  border-radius: 11px;
-  min-width: 0;
-}
-
-.badge {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 4px 8px -4px rgba(0, 0, 0, 0.5);
-}
-.badge.w { background: linear-gradient(150deg, #2b7cd3, #185abd); }
-.badge.x { background: linear-gradient(150deg, #21a366, #107c41); }
-.badge.pdf { background: linear-gradient(150deg, #e5484d, #b32a30); }
-
-.fname {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  color: rgba(238, 242, 248, 0.93);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.more {
-  margin-top: 7px;
-  text-align: center;
-  font-size: 11.5px;
-  color: rgba(235, 240, 248, 0.42);
-}
-
-.cap {
-  margin-top: 9px;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 500;
-  color: rgba(240, 244, 250, 0.93);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-}
-
-.debug {
-  margin-top: auto;
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: rgba(16, 19, 27, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 11.5px;
-  color: rgba(232, 238, 248, 0.75);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-
-.debug button {
-  font: inherit;
-  font-size: 11.5px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: #dfe7f5;
-  cursor: pointer;
-}
-.debug button:hover {
-  border-color: #6b9bff;
+#app {
+  height: 100%;
 }
