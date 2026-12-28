@@ -26,6 +26,8 @@ export interface CardView {
   maxVisible: number;
   sort: SortMode;
   agent: boolean;
+  path: string | null;
+  collapsed: boolean;
   items: ItemView[];
   total: number;
 }
@@ -34,6 +36,7 @@ export interface Settings {
   columns: number;
   maxVisible: number;
   caption: CaptionMode;
+  learnRules: boolean;
 }
 
 export interface Snapshot {
@@ -54,15 +57,22 @@ export interface NewCategory {
   agent: boolean;
 }
 
-export interface CardPatch {
+export interface NewPortal {
   title: string;
-  description: string;
-  rules: string[];
+  path: string;
   viewMode: ViewMode;
-  iconSize: IconSize;
-  maxVisible: number;
-  sort: SortMode;
-  agent: boolean;
+}
+
+export interface CardPatch {
+  title?: string;
+  description?: string;
+  rules?: string[];
+  viewMode?: ViewMode;
+  iconSize?: IconSize;
+  maxVisible?: number;
+  sort?: SortMode;
+  agent?: boolean;
+  path?: string;
 }
 
 export interface ToastItem {

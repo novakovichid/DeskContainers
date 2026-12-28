@@ -6,13 +6,20 @@
     card,
     settings,
     onEdit,
+    onReassign,
+    onPortalDrop,
+    onToggleCollapse,
   }: {
     card: CardView;
     settings: Settings;
     onEdit: (card: CardView) => void;
+    onReassign: (path: string, cardId: string) => void;
+    onPortalDrop: (path: string, cardId: string) => void;
+    onToggleCollapse: (card: CardView, collapsed: boolean) => void;
   } = $props();
 
   let expanded = $state(false);
+  let dragOver = $state(false);
 
   const limit = $derived(expanded ? Number.MAX_SAFE_INTEGER : Math.max(1, card.maxVisible));
   const apps = $derived(card.items.filter((i) => i.kind === "shortcut"));
@@ -49,6 +56,8 @@
 
   const captionUnder = $derived(settings.caption === "under");
   const captionInside = $derived(settings.caption === "inside");
+  const isPortal = $derived(card.kind === "portal");
+  const isInbox = $derived(card.kind === "inbox");
 
   function badge(item: ItemView): string {
     if (item.kind === "folder") return "DIR";
@@ -60,11 +69,44 @@
     e.preventDefault();
     revealItem(path);
   }
+
+  function onItemDragStart(e: DragEvent, path: string): void {
+    if (!e.dataTransfer) return;
+    e.dataTransfer.setData("application/x-dc-path", path);
+    e.dataTransfer.setData("text/plain", path);
+    e.dataTransfer.effectAllowed = "move";
+  }
+
+  function hasOurPath(e: DragEvent): boolean {
+    return !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("application/x-dc-path");
+  }
+
+  function onDragOver(e: DragEvent): void {
+    if (!hasOurPath(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    dragOver = true;
+  }
+
+  function onDragLeave(): void {
+    dragOver = false;
+  }
+
+  function onDrop(e: DragEvent): void {
+    e.preventDefault();
+    dragOver = false;
+    const path = e.dataTransfer?.getData("application/x-dc-path");
+    if (!path) return;
+    if (isPortal) onPortalDrop(path, card.id);
+    else onReassign(path, card.id);
+  }
 </script>
 
 {#snippet tile(item: ItemView)}
   <button
     class="tile {item.kind === 'shortcut' ? 'app-only' : ''}"
+    draggable="true"
+    ondragstart={(e) => onItemDragStart(e, item.path)}
     ondblclick={() => openItem(item.path)}
     oncontextmenu={(e) => onContext(e, item.path)}
     title={item.name}
@@ -83,6 +125,8 @@
 {#snippet row(item: ItemView)}
   <button
     class="frow"
+    draggable="true"
+    ondragstart={(e) => onItemDragStart(e, item.path)}
     ondblclick={() => openItem(item.path)}
     oncontextmenu={(e) => onContext(e, item.path)}
     title={item.name}
@@ -96,58 +140,93 @@
   </button>
 {/snippet}
 
-<div class="slot">
-  <div class="card size-{card.iconSize} {card.kind === 'inbox' ? 'inbox' : ''}">
-    {#if card.kind === "category"}
-      <button class="dots" onclick={() => onEdit(card)} title="Настроить карточку" aria-label="Настроить карточку">⋯</button>
-    {/if}
+<div class="slot" data-card-id={card.id}>
+  {#if card.collapsed}
+    <button
+      class="pill {isPortal ? 'portal' : ''} {dragOver ? 'drag-over' : ''}"
+      onclick={() => onToggleCollapse(card, false)}
+      ondragover={onDragOver}
+      ondragleave={onDragLeave}
+      ondrop={onDrop}
+      title={isPortal && card.path ? card.path : card.title}
+    >
+      <span class="glyph">
+        {#if isPortal}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.5h7A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" fill="currentColor"/></svg>
+        {:else}
+          ▤
+        {/if}
+      </span>
+      <span class="ptitle">{card.title}</span>
+      <span class="cnt">{card.total}</span>
+    </button>
+  {:else}
+    <div class="pwrap {isPortal ? 'portal' : ''}">
+      {#if isPortal}
+        <div class="tab">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.5h7A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" fill="currentColor"/></svg>
+          портал
+        </div>
+      {/if}
+      <div
+        class="card size-{card.iconSize} {isInbox ? 'inbox' : ''} {isPortal ? 'portal' : ''} {dragOver ? 'drag-over' : ''}"
+        ondragover={onDragOver}
+        ondragleave={onDragLeave}
+        ondrop={onDrop}
+      >
+        {#if !isInbox}
+          <button class="dots" onclick={() => onEdit(card)} title="Настроить карточку" aria-label="Настроить карточку">⋯</button>
+          <button class="dots fold" onclick={() => onToggleCollapse(card, true)} title="Свернуть карточку" aria-label="Свернуть карточку">⌃</button>
+        {/if}
 
-    {#if captionInside}
-      <div class="cap-inside">
-        {card.title}
-        {#if card.kind === "inbox"}<span class="chip-amber">{card.total}</span>{/if}
+        {#if captionInside}
+          <div class="cap-inside">
+            {card.title}
+            {#if isInbox}<span class="chip-amber">{card.total}</span>{/if}
+          </div>
+        {/if}
+
+        {#if layout.tiles.length > 0}
+          <div class="tiles">
+            {#each layout.tiles as item (item.path)}
+              {@render tile(item)}
+            {/each}
+          </div>
+        {/if}
+
+        {#if layout.apps.length > 0}
+          <div class="apps">
+            {#each layout.apps as item (item.path)}
+              {@render tile(item)}
+            {/each}
+          </div>
+        {/if}
+
+        {#if layout.files.length > 0}
+          <div class="files">
+            {#each layout.files as item (item.path)}
+              {@render row(item)}
+            {/each}
+          </div>
+        {/if}
+
+        {#if card.items.length === 0}
+          <div class="empty">{isPortal ? "папка пуста" : "пока пусто"}</div>
+        {/if}
+
+        {#if layout.hidden > 0}
+          <button class="more" onclick={() => (expanded = true)}>ещё {layout.hidden}</button>
+        {:else if expanded && card.items.length > 0}
+          <button class="more" onclick={() => (expanded = false)}>свернуть</button>
+        {/if}
       </div>
-    {/if}
+    </div>
+  {/if}
 
-    {#if layout.tiles.length > 0}
-      <div class="tiles">
-        {#each layout.tiles as item (item.path)}
-          {@render tile(item)}
-        {/each}
-      </div>
-    {/if}
-
-    {#if layout.apps.length > 0}
-      <div class="apps">
-        {#each layout.apps as item (item.path)}
-          {@render tile(item)}
-        {/each}
-      </div>
-    {/if}
-
-    {#if layout.files.length > 0}
-      <div class="files">
-        {#each layout.files as item (item.path)}
-          {@render row(item)}
-        {/each}
-      </div>
-    {/if}
-
-    {#if card.items.length === 0}
-      <div class="empty">пока пусто</div>
-    {/if}
-
-    {#if layout.hidden > 0}
-      <button class="more" onclick={() => (expanded = true)}>ещё {layout.hidden}</button>
-    {:else if expanded && card.items.length > 0}
-      <button class="more" onclick={() => (expanded = false)}>свернуть</button>
-    {/if}
-  </div>
-
-  {#if captionUnder}
-    <div class="cap">
+  {#if captionUnder && !card.collapsed}
+    <div class="cap" ondblclick={() => onToggleCollapse(card, true)} title="Двойной клик — свернуть">
       {card.title}
-      {#if card.kind === "inbox"}
+      {#if isInbox}
         <span class="chip-amber">{card.total}</span>
       {/if}
     </div>
@@ -161,8 +240,45 @@
     min-width: 0;
   }
 
+  .pwrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .pwrap.portal {
+    padding-top: 24px;
+  }
+
+  .tab {
+    position: absolute;
+    top: 0;
+    left: 18px;
+    height: 32px;
+    padding: 0 14px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #ffd591;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, rgba(240, 180, 74, 0.32), rgba(240, 180, 74, 0.18));
+    border: 1px solid rgba(240, 180, 74, 0.36);
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    z-index: 0;
+  }
+  .tab svg {
+    display: block;
+  }
+
   .card {
     position: relative;
+    z-index: 1;
     flex: 1;
     border-radius: 26px;
     padding: 22px 24px;
@@ -177,6 +293,7 @@
     -webkit-backdrop-filter: blur(24px) saturate(140%);
     backdrop-filter: blur(24px) saturate(140%);
     --tile: 52px;
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
 
   .card.size-s {
@@ -192,6 +309,85 @@
   .card.inbox {
     border: 1px dashed rgba(255, 190, 90, 0.34);
     background: linear-gradient(160deg, rgba(64, 50, 30, 0.44), rgba(24, 21, 16, 0.42));
+  }
+
+  .card.portal {
+    background: linear-gradient(160deg, rgba(60, 52, 40, 0.56), rgba(24, 21, 18, 0.5));
+    border-color: rgba(240, 180, 74, 0.3);
+  }
+
+  .card.drag-over {
+    border-color: rgba(140, 190, 255, 0.75);
+    box-shadow:
+      0 0 0 3px rgba(110, 160, 255, 0.22),
+      0 26px 50px -30px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* collapsed pill */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 14px 0 12px;
+    border-radius: 999px;
+    align-self: flex-start;
+    max-width: 100%;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    background: linear-gradient(160deg, rgba(46, 52, 66, 0.62), rgba(20, 23, 31, 0.56));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 22px 44px -26px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+    transition: border-color 0.15s;
+  }
+  .pill:hover {
+    border-color: rgba(130, 180, 255, 0.5);
+  }
+  .pill.portal {
+    background: linear-gradient(160deg, rgba(60, 52, 40, 0.62), rgba(24, 21, 18, 0.56));
+    border-color: rgba(240, 180, 74, 0.3);
+  }
+  .pill.drag-over {
+    border-color: rgba(140, 190, 255, 0.75);
+    box-shadow: 0 0 0 3px rgba(110, 160, 255, 0.22);
+  }
+  .pill .glyph {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    color: #a9d3ff;
+    background: rgba(110, 160, 255, 0.16);
+    flex: none;
+  }
+  .pill.portal .glyph {
+    color: #ffd591;
+    background: rgba(240, 180, 74, 0.18);
+  }
+  .pill .ptitle {
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(240, 244, 250, 0.95);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pill .cnt {
+    font-size: 11px;
+    font-weight: 600;
+    color: #a4b0c6;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 1px 8px;
+    border-radius: 999px;
+    flex: none;
   }
 
   .dots {
@@ -212,6 +408,10 @@
     opacity: 0;
     transition: opacity 0.15s;
     z-index: 2;
+  }
+  .dots.fold {
+    right: 42px;
+    font-size: 13px;
   }
   .card:hover .dots,
   .dots:focus-visible {

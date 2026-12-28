@@ -6,7 +6,12 @@
     snapshot,
     toasts,
     onNewCategory,
+    onNewPortal,
     onEditCard,
+    onReassign,
+    onPortalDrop,
+    onToggleCollapse,
+    onCollapseAll,
     onSettings,
     onSearch,
     onToastClose,
@@ -14,14 +19,27 @@
     snapshot: Snapshot;
     toasts: ToastItem[];
     onNewCategory: () => void;
+    onNewPortal: () => void;
     onEditCard: (card: CardView) => void;
+    onReassign: (path: string, cardId: string) => void;
+    onPortalDrop: (path: string, cardId: string) => void;
+    onToggleCollapse: (card: CardView, collapsed: boolean) => void;
+    onCollapseAll: () => void;
     onSettings: () => void;
     onSearch: () => void;
     onToastClose: (id: number) => void;
   } = $props();
+
+  function onDesktopDblClick(e: MouseEvent): void {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.classList.contains("desktop") || t.classList.contains("grid") || t.classList.contains("toplane"))) {
+      onCollapseAll();
+    }
+  }
 </script>
 
-<div class="desktop" style:--cols={snapshot.settings.columns}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="desktop" style:--cols={snapshot.settings.columns} ondblclick={onDesktopDblClick}>
   <div class="toplane">
     {#each toasts as toast (toast.id)}
       <button class="toast" onclick={() => onToastClose(toast.id)} title="Скрыть">
@@ -36,7 +54,7 @@
 
   <div class="grid">
     {#each snapshot.cards as card (card.id)}
-      <Card {card} settings={snapshot.settings} onEdit={onEditCard} />
+      <Card {card} settings={snapshot.settings} onEdit={onEditCard} {onReassign} {onPortalDrop} {onToggleCollapse} />
     {/each}
 
     <div class="slot">
@@ -49,6 +67,20 @@
         </span>
       </button>
       <div class="cap add-cap">＋ категория</div>
+    </div>
+
+    <div class="slot">
+      <button class="card add-card" onclick={onNewPortal}>
+        <span class="plus portal-plus">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.5h7A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" fill="currentColor"/></svg>
+        </span>
+        <span class="add-text">
+          Портал в папку<br />
+          <span>живое зеркало — «Загрузки»,</span><br />
+          <span>«Документы», любая папка</span>
+        </span>
+      </button>
+      <div class="cap add-cap">＋ портал</div>
     </div>
   </div>
 
@@ -170,7 +202,7 @@
     border-style: dashed;
     border-color: rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.02);
-    min-height: 200px;
+    min-height: 170px;
     color: inherit;
     font: inherit;
     cursor: pointer;
@@ -191,6 +223,10 @@
     color: rgba(255, 255, 255, 0.55);
     font-size: 22px;
     font-weight: 300;
+  }
+  .portal-plus {
+    color: #ffd591;
+    background: rgba(240, 180, 74, 0.14);
   }
   .add-text {
     font-size: 13px;

@@ -2,14 +2,14 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use std::sync::atomic::{AtomicIsize, Ordering};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetParent,
-    CallWindowProcW, GetSystemMetrics, GetWindowLongPtrW, IsWindowVisible, SetWindowLongPtrW, GWLP_HWNDPARENT, GWLP_WNDPROC, HWND_BOTTOM, WINDOWPOS, WM_WINDOWPOSCHANGING, WNDPROC,
-    SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOP, SM_CXSCREEN, SM_CYSCREEN,
-    SPI_GETWORKAREA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, SW_HIDE, SW_SHOW, WS_CAPTION, WS_CHILD,
-    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME, WS_VISIBLE,
+    CallWindowProcW, EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW,
+    GetParent, GetSystemMetrics, GetWindowLongPtrW, IsWindowVisible, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, GWLP_HWNDPARENT, GWLP_WNDPROC, GWL_EXSTYLE, HWND_BOTTOM, HWND_TOP, SM_CXSCREEN,
+    SM_CYSCREEN, SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, SW_HIDE, SW_SHOW, WINDOWPOS,
+    WM_WINDOWPOSCHANGING, WNDPROC, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PCWSTR, w};
 

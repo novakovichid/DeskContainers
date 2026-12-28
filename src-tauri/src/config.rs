@@ -1,15 +1,17 @@
-//! Конфигурация стола: настройки и карточки-категории.
+//! Конфигурация стола: настройки, карточки-категории и порталы, ручные назначения.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub columns: u32,
     pub max_visible: u32,
     pub caption: String,
+    pub learn_rules: bool,
 }
 
 impl Default for Settings {
@@ -18,6 +20,7 @@ impl Default for Settings {
             columns: 3,
             max_visible: 5,
             caption: "under".into(),
+            learn_rules: true,
         }
     }
 }
@@ -53,6 +56,9 @@ pub struct Card {
     pub max_visible: Option<u32>,
     pub sort: String,
     pub agent: bool,
+    /// Для портала — путь к папке-зеркалу.
+    pub path: Option<String>,
+    pub collapsed: bool,
 }
 
 impl Default for Card {
@@ -68,6 +74,8 @@ impl Default for Card {
             max_visible: None,
             sort: "new".into(),
             agent: true,
+            path: None,
+            collapsed: false,
         }
     }
 }
@@ -78,6 +86,8 @@ pub struct Config {
     pub version: u32,
     pub settings: Settings,
     pub cards: Vec<Card>,
+    /// Ручные назначения: путь объекта → id карточки (или "inbox").
+    pub overrides: HashMap<String, String>,
 }
 
 impl Default for Config {
@@ -99,11 +109,9 @@ impl Default for Config {
                     "*.csv".into(),
                 ],
                 view_mode: ViewMode::Hybrid,
-                icon_size: "m".into(),
-                max_visible: None,
-                sort: "new".into(),
-                agent: true,
+                ..Default::default()
             }],
+            overrides: HashMap::new(),
         }
     }
 }
@@ -129,7 +137,6 @@ pub fn load() -> Config {
     }
 }
 
-#[allow(dead_code)]
 pub fn save(cfg: &Config) {
     let Some(p) = config_path() else { return };
     if let Some(dir) = p.parent() {
@@ -156,6 +163,8 @@ mod tests {
         assert_eq!(back.cards[0].title, "Документы");
         assert_eq!(back.settings.columns, 3);
         assert_eq!(back.cards[0].view_mode, ViewMode::Hybrid);
+        assert!(!back.cards[0].collapsed);
+        assert!(back.overrides.is_empty());
     }
 
     #[test]
@@ -163,6 +172,7 @@ mod tests {
         let cfg: Config = serde_json::from_str(r#"{"settings":{"columns":4}}"#).unwrap();
         assert_eq!(cfg.settings.columns, 4);
         assert_eq!(cfg.settings.max_visible, 5);
+        assert!(cfg.settings.learn_rules);
         assert_eq!(cfg.cards.len(), 1);
     }
 }

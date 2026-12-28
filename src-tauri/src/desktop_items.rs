@@ -62,10 +62,15 @@ pub fn desktop_dir() -> Option<PathBuf> {
 }
 
 pub fn scan_desktop() -> Vec<ItemMeta> {
-    let Some(dir) = desktop_dir() else {
-        return Vec::new();
-    };
-    let Ok(rd) = fs::read_dir(&dir) else {
+    match desktop_dir() {
+        Some(dir) => scan_dir(&dir),
+        None => Vec::new(),
+    }
+}
+
+/// Чтение папки (не рекурсивно) в список объектов с метаданными.
+pub fn scan_dir(dir: &std::path::Path) -> Vec<ItemMeta> {
+    let Ok(rd) = fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut items = Vec::new();

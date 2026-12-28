@@ -1,4 +1,4 @@
-//! Сборка снимка стола для фронтенда: карточки, элементы, иконки.
+//! Сборка снимка стола для фронтенда: карточки, порталы, элементы, иконки.
 
 use crate::classifier::{self, ClassifyItem, glob_match};
 use crate::config::{self, CardKind, Settings, ViewMode};
@@ -6,6 +6,7 @@ use crate::desktop_items::{self, ItemKind, ItemMeta};
 use crate::icons;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::Path;
 
 #[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +33,8 @@ pub struct CardView {
     pub max_visible: u32,
     pub sort: String,
     pub agent: bool,
+    pub path: Option<String>,
+    pub collapsed: bool,
     pub items: Vec<ItemView>,
     pub total: usize,
 }
@@ -94,7 +97,7 @@ pub fn build() -> Snapshot {
             name: m.name.clone(),
         })
         .collect();
-    let assign = classifier::classify(&cfg.cards, &cits);
+    let assign = classifier::classify(&cfg.cards, &cits, &cfg.overrides);
 
     let mut by_card: HashMap<String, Vec<&ItemMeta>> = HashMap::new();
     for m in &metas {
@@ -107,6 +110,7 @@ pub fn build() -> Snapshot {
 
     let default_max = cfg.settings.max_visible.max(1);
     let mut cards: Vec<CardView> = Vec::new();
+
     for c in cfg.cards.iter().filter(|c| c.kind == CardKind::Category) {
         let mut list = by_card.remove(&c.id).unwrap_or_default();
         sort_items(&mut list, &c.sort);
@@ -126,6 +130,8 @@ pub fn build() -> Snapshot {
             max_visible: c.max_visible.unwrap_or(default_max),
             sort: c.sort.clone(),
             agent: c.agent,
+            path: None,
+            collapsed: c.collapsed,
             items,
             total,
         });
@@ -147,6 +153,42 @@ pub fn build() -> Snapshot {
             max_visible: default_max,
             sort: "new".into(),
             agent: false,
+            path: None,
+            collapsed: false,
+            items,
+            total,
+        });
+    }
+
+    // Порталы: живое зеркало папки; правила карточки работают как фильтр (пусто = все).
+    for c in cfg.cards.iter().filter(|c| c.kind == CardKind::Portal) {
+        let Some(dir) = c.path.as_deref() else { continue };
+        let metas = desktop_items::scan_dir(Path::new(dir));
+        let mut list: Vec<&ItemMeta> = metas
+            .iter()
+            .filter(|m| {
+                c.rules.is_empty()
+                    || c.rules
+                        .iter()
+                        .any(|r| !r.trim().is_empty() && glob_match(r, &m.name))
+            })
+            .collect();
+        sort_items(&mut list, &c.sort);
+        let items: Vec<ItemView> = list.iter().map(|m| to_view(m, None)).collect();
+        let total = items.len();
+        cards.push(CardView {
+            id: c.id.clone(),
+            kind: CardKind::Portal,
+            title: c.title.clone(),
+            description: c.description.clone(),
+            rules: c.rules.clone(),
+            view_mode: c.view_mode.clone(),
+            icon_size: c.icon_size.clone(),
+            max_visible: c.max_visible.unwrap_or(default_max),
+            sort: c.sort.clone(),
+            agent: false,
+            path: c.path.clone(),
+            collapsed: c.collapsed,
             items,
             total,
         });

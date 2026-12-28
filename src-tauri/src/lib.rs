@@ -101,6 +101,7 @@ struct CardPatch {
     max_visible: Option<u32>,
     sort: Option<String>,
     agent: Option<bool>,
+    path: Option<String>,
 }
 
 fn clean_rules(rules: Vec<String>) -> Vec<String> {
@@ -135,6 +136,7 @@ fn create_category(new: NewCategory) -> snapshot::Snapshot {
         max_visible: None,
         sort: "new".into(),
         agent: new.agent,
+        ..Default::default()
     });
     config::save(&cfg);
     snapshot::build()
@@ -177,8 +179,234 @@ fn update_card(id: String, patch: CardPatch) -> Result<snapshot::Snapshot, Strin
     if let Some(v) = patch.agent {
         card.agent = v;
     }
+    if let Some(v) = patch.path {
+        if card.kind == config::CardKind::Portal {
+            if !std::path::Path::new(&v).is_dir() {
+                return Err(format!("папка не найдена: {v}"));
+            }
+            card.path = Some(v);
+        }
+    }
     config::save(&cfg);
     Ok(snapshot::build())
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewPortal {
+    title: String,
+    path: String,
+    #[serde(default)]
+    view_mode: config::ViewMode,
+}
+
+fn now_id(prefix: &str) -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    format!("{prefix}-{millis}")
+}
+
+#[tauri::command]
+fn create_portal(new: NewPortal) -> Result<snapshot::Snapshot, String> {
+    let path = new.path.trim().to_string();
+    let p = std::path::Path::new(&path);
+    if !p.is_dir() {
+        return Err(format!("папка не найдена: {path}"));
+    }
+    let title = new.title.trim().to_string();
+    let title = if title.is_empty() {
+        p.file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "Портал".into())
+    } else {
+        title
+    };
+    let mut cfg = config::load();
+    cfg.cards.push(config::Card {
+        id: now_id("portal"),
+        kind: config::CardKind::Portal,
+        title,
+        path: Some(path),
+        view_mode: new.view_mode,
+        ..Default::default()
+    });
+    config::save(&cfg);
+    Ok(snapshot::build())
+}
+
+/// Выучить правило для имени в карточке категории (если ещё не покрыто её правилами).
+fn learn_rule(card: &mut config::Card, name: &str, is_dir: bool) {
+    let already = card
+        .rules
+        .iter()
+        .any(|r| !r.trim().is_empty() && classifier::glob_match(r, name));
+    if already {
+        return;
+    }
+    let rule = classifier::derive_rule(name, is_dir);
+    if !card.rules.iter().any(|r| r.eq_ignore_ascii_case(&rule)) {
+        card.rules.push(rule);
+    }
+}
+
+/// Ручное назначение объекта в категорию (или в "inbox") + выученное правило.
+#[tauri::command]
+fn assign_item(path: String, card_id: String) -> Result<snapshot::Snapshot, String> {
+    let mut cfg = config::load();
+    let name = std::path::Path::new(&path)
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let is_dir = std::path::Path::new(&path).is_dir();
+
+    if card_id == "inbox" {
+        cfg.overrides.insert(path, "inbox".into());
+    } else {
+        let Some(idx) = cfg
+            .cards
+            .iter()
+            .position(|c| c.id == card_id && c.kind == config::CardKind::Category)
+        else {
+            return Err(format!("категория не найдена: {card_id}"));
+        };
+        cfg.overrides.insert(path, card_id.clone());
+        if cfg.settings.learn_rules {
+            learn_rule(&mut cfg.cards[idx], &name, is_dir);
+        }
+    }
+    config::save(&cfg);
+    Ok(snapshot::build())
+}
+
+fn unique_dest(dir: &std::path::Path, name: &std::ffi::OsStr) -> std::path::PathBuf {
+    let dest = dir.join(name);
+    if !dest.exists() {
+        return dest;
+    }
+    let name_s = name.to_string_lossy().to_string();
+    let (stem, ext) = match name_s.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name_s.clone(), String::new()),
+    };
+    for i in 2..1000 {
+        let cand = dir.join(format!("{stem} ({i}){ext}"));
+        if !cand.exists() {
+            return cand;
+        }
+    }
+    dest
+}
+
+fn move_item(src: &std::path::Path, dest_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let name = src.file_name().ok_or_else(|| "нет имени файла".to_string())?;
+    if !src.exists() {
+        return Err("источник не найден".into());
+    }
+    let dest = unique_dest(dest_dir, name);
+    match std::fs::rename(src, &dest) {
+        Ok(()) => Ok(dest),
+        Err(e) => {
+            // Между дисками rename не работает: для файлов пробуем копирование.
+            if src.is_file() {
+                std::fs::copy(src, &dest).map_err(|e2| e2.to_string())?;
+                std::fs::remove_file(src).map_err(|e2| e2.to_string())?;
+                Ok(dest)
+            } else {
+                Err(e.to_string())
+            }
+        }
+    }
+}
+
+/// Переместить объект с рабочего стола в папку портала.
+#[tauri::command]
+fn move_to_portal(path: String, card_id: String) -> Result<snapshot::Snapshot, String> {
+    let mut cfg = config::load();
+    let dir = cfg
+        .cards
+        .iter()
+        .find(|c| c.id == card_id && c.kind == config::CardKind::Portal)
+        .and_then(|c| c.path.clone())
+        .ok_or_else(|| "портал не найден".to_string())?;
+    move_item(std::path::Path::new(&path), std::path::Path::new(&dir))?;
+    cfg.overrides.remove(&path);
+    config::save(&cfg);
+    Ok(snapshot::build())
+}
+
+/// Файлы, брошенные из проводника: на категорию — перенос на рабочий стол + назначение;
+/// на портал — перенос в папку портала; на «Неразобранное» — просто на рабочий стол.
+#[tauri::command]
+fn import_dropped(paths: Vec<String>, card_id: String) -> Result<snapshot::Snapshot, String> {
+    let mut cfg = config::load();
+    let portal_dir = cfg
+        .cards
+        .iter()
+        .find(|c| c.id == card_id && c.kind == config::CardKind::Portal)
+        .and_then(|c| c.path.clone());
+    let desktop = desktop_items::desktop_dir().ok_or_else(|| "рабочий стол не найден".to_string())?;
+
+    for src in paths {
+        let dest_dir = match &portal_dir {
+            Some(d) => std::path::PathBuf::from(d),
+            None => desktop.clone(),
+        };
+        let dest = match move_item(std::path::Path::new(&src), &dest_dir) {
+            Ok(d) => d,
+            Err(e) => {
+                eprintln!("[deskcontainers] import failed {src}: {e}");
+                continue;
+            }
+        };
+        if portal_dir.is_some() {
+            continue;
+        }
+        let dest_s = dest.to_string_lossy().to_string();
+        if card_id == "inbox" {
+            cfg.overrides.insert(dest_s, "inbox".into());
+        } else if let Some(idx) = cfg
+            .cards
+            .iter()
+            .position(|c| c.id == card_id && c.kind == config::CardKind::Category)
+        {
+            cfg.overrides.insert(dest_s, card_id.clone());
+            if cfg.settings.learn_rules {
+                let name = dest
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                let is_dir = dest.is_dir();
+                learn_rule(&mut cfg.cards[idx], &name, is_dir);
+            }
+        }
+    }
+    config::save(&cfg);
+    Ok(snapshot::build())
+}
+
+#[tauri::command]
+fn set_collapsed(id: String, collapsed: bool) -> Result<snapshot::Snapshot, String> {
+    let mut cfg = config::load();
+    let Some(card) = cfg.cards.iter_mut().find(|c| c.id == id) else {
+        return Err(format!("карточка не найдена: {id}"));
+    };
+    card.collapsed = collapsed;
+    config::save(&cfg);
+    Ok(snapshot::build())
+}
+
+#[tauri::command]
+fn collapse_all(collapsed: bool) -> snapshot::Snapshot {
+    let mut cfg = config::load();
+    for c in cfg.cards.iter_mut() {
+        if c.kind != config::CardKind::Inbox {
+            c.collapsed = collapsed;
+        }
+    }
+    config::save(&cfg);
+    snapshot::build()
 }
 
 #[tauri::command]
@@ -211,7 +439,13 @@ pub fn run() {
             create_category,
             update_card,
             delete_card,
-            update_settings
+            update_settings,
+            create_portal,
+            assign_item,
+            move_to_portal,
+            import_dropped,
+            set_collapsed,
+            collapse_all
         ])
         .setup(|app| {
             // После аварийного завершения в прошлый раз иконки могли остаться скрытыми.

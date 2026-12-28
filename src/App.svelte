@@ -4,16 +4,19 @@
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import CategoryDialog from "./lib/CategoryDialog.svelte";
   import Desktop from "./lib/Desktop.svelte";
+  import PortalDialog from "./lib/PortalDialog.svelte";
   import SearchOverlay from "./lib/SearchOverlay.svelte";
   import SettingsPanel from "./lib/SettingsPanel.svelte";
+  import { assignItem, collapseAll, importDropped, moveToPortal, setCollapsed } from "./lib/api";
   import type { CardView, Snapshot, ToastItem, WallpaperInfo } from "./lib/types";
 
   let snapshot = $state<Snapshot | null>(null);
   let dialog = $state<{ mode: "create" } | { mode: "edit"; card: CardView } | null>(null);
+  let portalDialog = $state<{ mode: "create" } | { mode: "edit"; card: CardView } | null>(null);
   let settingsOpen = $state(false);
   let searchOpen = $state(false);
   let toasts = $state<ToastItem[]>([]);
-  let unlisten: UnlistenFn | null = null;
+  let unlisteners: UnlistenFn[] = [];
 
   let toastSeq = 0;
 
@@ -59,12 +62,68 @@
   }
 
   function openEdit(card: CardView): void {
-    dialog = { mode: "edit", card };
+    if (card.kind === "portal") portalDialog = { mode: "edit", card };
+    else dialog = { mode: "edit", card };
   }
 
   function onDialogDone(s: Snapshot): void {
     snapshot = s;
     dialog = null;
+    portalDialog = null;
+  }
+
+  async function onReassign(path: string, cardId: string): Promise<void> {
+    try {
+      const s = await assignItem(path, cardId);
+      if (snapshot) diffToasts(snapshot, s);
+      snapshot = s;
+    } catch (e) {
+      console.error("assign_item", e);
+      pushToast("Не получилось перенести", String(e));
+    }
+  }
+
+  async function onPortalDrop(path: string, cardId: string): Promise<void> {
+    try {
+      snapshot = await moveToPortal(path, cardId);
+    } catch (e) {
+      console.error("move_to_portal", e);
+      pushToast("Не получилось перенести в портал", String(e));
+    }
+  }
+
+  async function onToggleCollapse(card: CardView, collapsed: boolean): Promise<void> {
+    try {
+      snapshot = await setCollapsed(card.id, collapsed);
+    } catch (e) {
+      console.error("set_collapsed", e);
+    }
+  }
+
+  async function onCollapseAll(): Promise<void> {
+    if (!snapshot) return;
+    const anyExpanded = snapshot.cards.some((c) => c.kind !== "inbox" && !c.collapsed);
+    try {
+      snapshot = await collapseAll(anyExpanded);
+    } catch (e) {
+      console.error("collapse_all", e);
+    }
+  }
+
+  async function handleExternalDrop(paths: string[], pos: { x: number; y: number }): Promise<void> {
+    if (!paths.length) return;
+    const scale = window.devicePixelRatio || 1;
+    const el = document.elementFromPoint(pos.x / scale, pos.y / scale);
+    const cardEl = el?.closest("[data-card-id]") as HTMLElement | null;
+    const cardId = cardEl?.dataset.cardId ?? "inbox";
+    try {
+      const s = await importDropped(paths, cardId);
+      if (snapshot) diffToasts(snapshot, s);
+      snapshot = s;
+    } catch (e) {
+      console.error("import_dropped", e);
+      pushToast("Не получилось принять файлы", String(e));
+    }
   }
 
   onMount(async () => {
@@ -84,13 +143,21 @@
       console.error("wallpaper_info failed", e);
     }
     await refresh();
-    unlisten = await listen("desktop-changed", () => {
-      void refresh();
-    });
+    unlisteners.push(
+      await listen("desktop-changed", () => {
+        void refresh();
+      }),
+    );
+    unlisteners.push(
+      await listen<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop", (event) => {
+        void handleExternalDrop(event.payload.paths ?? [], event.payload.position);
+      }),
+    );
   });
 
   onDestroy(() => {
-    unlisten?.();
+    for (const u of unlisteners) u();
+    unlisteners = [];
   });
 </script>
 
@@ -99,7 +166,12 @@
     {snapshot}
     {toasts}
     onNewCategory={openCreate}
+    onNewPortal={() => (portalDialog = { mode: "create" })}
     onEditCard={openEdit}
+    {onReassign}
+    {onPortalDrop}
+    {onToggleCollapse}
+    {onCollapseAll}
     onSettings={() => (settingsOpen = true)}
     onSearch={() => (searchOpen = true)}
     onToastClose={dismissToast}
@@ -111,6 +183,15 @@
       card={dialog.mode === "edit" ? dialog.card : null}
       {snapshot}
       onClose={() => (dialog = null)}
+      onDone={onDialogDone}
+    />
+  {/if}
+
+  {#if portalDialog}
+    <PortalDialog
+      mode={portalDialog.mode}
+      card={portalDialog.mode === "edit" ? portalDialog.card : null}
+      onClose={() => (portalDialog = null)}
       onDone={onDialogDone}
     />
   {/if}

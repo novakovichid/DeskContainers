@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { CardPatch, NewCategory, Settings, Snapshot } from "./types";
+import type { CardPatch, NewCategory, NewPortal, Settings, Snapshot } from "./types";
 
 export function openItem(path: string): void {
   void invoke("open_item", { path }).catch((e) => console.error("open_item", e));
@@ -23,4 +23,28 @@ export function deleteCard(id: string): Promise<Snapshot> {
 
 export function updateSettings(settings: Settings): Promise<Snapshot> {
   return invoke<Snapshot>("update_settings", { settings });
+}
+
+export function createPortal(portal: NewPortal): Promise<Snapshot> {
+  return invoke<Snapshot>("create_portal", { new: portal });
+}
+
+export function assignItem(path: string, cardId: string): Promise<Snapshot> {
+  return invoke<Snapshot>("assign_item", { path, cardId });
+}
+
+export function moveToPortal(path: string, cardId: string): Promise<Snapshot> {
+  return invoke<Snapshot>("move_to_portal", { path, cardId });
+}
+
+export function importDropped(paths: string[], cardId: string): Promise<Snapshot> {
+  return invoke<Snapshot>("import_dropped", { paths, cardId });
+}
+
+export function setCollapsed(id: string, collapsed: boolean): Promise<Snapshot> {
+  return invoke<Snapshot>("set_collapsed", { id, collapsed });
+}
+
+export function collapseAll(collapsed: boolean): Promise<Snapshot> {
+  return invoke<Snapshot>("collapse_all", { collapsed });
 }
