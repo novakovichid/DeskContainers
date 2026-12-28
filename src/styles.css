@@ -1,5 +1,17 @@
 :root {
   color-scheme: dark;
+  --motion: 1;
+}
+:root[data-motion="fast"] {
+  --motion: 0.55;
+}
+:root[data-motion="off"] {
+  --motion: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="fast"]) {
+    --motion: 0;
+  }
 }
 
 * {

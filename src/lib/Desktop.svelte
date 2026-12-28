@@ -5,6 +5,7 @@
   let {
     snapshot,
     toasts,
+    newPaths,
     onNewCategory,
     onNewPortal,
     onEditCard,
@@ -18,6 +19,7 @@
   }: {
     snapshot: Snapshot;
     toasts: ToastItem[];
+    newPaths: Set<string>;
     onNewCategory: () => void;
     onNewPortal: () => void;
     onEditCard: (card: CardView) => void;
@@ -54,7 +56,7 @@
 
   <div class="grid">
     {#each snapshot.cards as card (card.id)}
-      <Card {card} settings={snapshot.settings} onEdit={onEditCard} {onReassign} {onPortalDrop} {onToggleCollapse} />
+      <Card {card} settings={snapshot.settings} {newPaths} onEdit={onEditCard} {onReassign} {onPortalDrop} {onToggleCollapse} />
     {/each}
 
     <div class="slot">
@@ -132,6 +134,17 @@
     cursor: pointer;
     text-align: left;
     flex: none;
+    animation: toastIn calc(240ms * var(--motion, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes toastIn {
+    from {
+      opacity: 0;
+      transform: translateX(28px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
   .spark {
     width: 26px;

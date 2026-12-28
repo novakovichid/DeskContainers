@@ -16,9 +16,16 @@
   let settingsOpen = $state(false);
   let searchOpen = $state(false);
   let toasts = $state<ToastItem[]>([]);
+  let newPaths = $state<Set<string>>(new Set());
   let unlisteners: UnlistenFn[] = [];
 
   let toastSeq = 0;
+
+  $effect(() => {
+    if (snapshot) {
+      document.documentElement.dataset.motion = snapshot.settings.animations || "normal";
+    }
+  });
 
   function pushToast(title: string, sub: string): void {
     const id = ++toastSeq;
@@ -30,15 +37,44 @@
     toasts = toasts.filter((t) => t.id !== id);
   }
 
+  function markFresh(path: string): void {
+    const next = new Set(newPaths);
+    next.add(path);
+    newPaths = next;
+    setTimeout(() => {
+      const n = new Set(newPaths);
+      n.delete(path);
+      newPaths = n;
+    }, 3200);
+  }
+
+  function assignmentMap(s: Snapshot): Map<string, string> {
+    const m = new Map<string, string>();
+    for (const c of s.cards) for (const it of c.items) m.set(it.path, c.id);
+    return m;
+  }
+
   function diffToasts(prev: Snapshot, next: Snapshot): void {
-    const prevPaths = new Set<string>();
-    for (const c of prev.cards) for (const it of c.items) prevPaths.add(it.path);
+    const prevAssign = assignmentMap(prev);
     for (const c of next.cards) {
-      if (c.kind !== "category") continue;
       for (const it of c.items) {
-        if (prevPaths.has(it.path)) continue;
-        const sub = it.rule ? `правило ${it.rule}` : "по правилам";
-        pushToast(`${it.name} → в «${c.title}»`, sub);
+        const was = prevAssign.get(it.path);
+        if (was === c.id) continue;
+        if (c.kind === "category") {
+          if (was === undefined || was === "inbox") {
+            markFresh(it.path);
+            const sub = it.rule
+              ? `правило ${it.rule}`
+              : it.agentConfidence != null
+                ? `агент · ${it.agentConfidence.toFixed(2)}`
+                : "по правилам";
+            pushToast(`${it.name} → в «${c.title}»`, sub);
+          } else {
+            markFresh(it.path);
+          }
+        } else if (c.kind === "inbox" && was === undefined) {
+          markFresh(it.path);
+        }
       }
     }
   }
@@ -149,6 +185,11 @@
       }),
     );
     unlisteners.push(
+      await listen<string>("agent-error", (event) => {
+        pushToast("Агент не ответил", String(event.payload).slice(0, 120));
+      }),
+    );
+    unlisteners.push(
       await listen<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop", (event) => {
         void handleExternalDrop(event.payload.paths ?? [], event.payload.position);
       }),
@@ -165,6 +206,7 @@
   <Desktop
     {snapshot}
     {toasts}
+    {newPaths}
     onNewCategory={openCreate}
     onNewPortal={() => (portalDialog = { mode: "create" })}
     onEditCard={openEdit}
@@ -197,7 +239,12 @@
   {/if}
 
   {#if settingsOpen}
-    <SettingsPanel settings={snapshot.settings} onClose={() => (settingsOpen = false)} onUpdate={applySnapshot} />
+    <SettingsPanel
+      settings={snapshot.settings}
+      agent={snapshot.agent}
+      onClose={() => (settingsOpen = false)}
+      onUpdate={applySnapshot}
+    />
   {/if}
 
   {#if searchOpen}

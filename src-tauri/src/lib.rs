@@ -1,9 +1,11 @@
+mod agent;
 mod classifier;
 mod config;
 mod desktop;
 mod desktop_items;
 mod icons;
 mod snapshot;
+mod secret;
 mod state;
 mod wallpaper;
 mod watcher;
@@ -38,8 +40,8 @@ fn work_area() -> desktop::WorkArea {
 }
 
 #[tauri::command]
-fn get_snapshot() -> snapshot::Snapshot {
-    snapshot::build()
+fn get_snapshot(app: tauri::AppHandle) -> snapshot::Snapshot {
+    snapshot::build(&app)
 }
 
 #[tauri::command]
@@ -113,7 +115,7 @@ fn clean_rules(rules: Vec<String>) -> Vec<String> {
 }
 
 #[tauri::command]
-fn create_category(new: NewCategory) -> snapshot::Snapshot {
+fn create_category(new: NewCategory, app: tauri::AppHandle) -> snapshot::Snapshot {
     let mut cfg = config::load();
     let title = new.title.trim().to_string();
     let title = if title.is_empty() {
@@ -139,11 +141,11 @@ fn create_category(new: NewCategory) -> snapshot::Snapshot {
         ..Default::default()
     });
     config::save(&cfg);
-    snapshot::build()
+    snapshot::build(&app)
 }
 
 #[tauri::command]
-fn update_card(id: String, patch: CardPatch) -> Result<snapshot::Snapshot, String> {
+fn update_card(id: String, patch: CardPatch, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
     let mut cfg = config::load();
     let Some(card) = cfg
         .cards
@@ -188,7 +190,7 @@ fn update_card(id: String, patch: CardPatch) -> Result<snapshot::Snapshot, Strin
         }
     }
     config::save(&cfg);
-    Ok(snapshot::build())
+    Ok(snapshot::build(&app))
 }
 
 #[derive(serde::Deserialize)]
@@ -209,7 +211,7 @@ fn now_id(prefix: &str) -> String {
 }
 
 #[tauri::command]
-fn create_portal(new: NewPortal) -> Result<snapshot::Snapshot, String> {
+fn create_portal(new: NewPortal, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
     let path = new.path.trim().to_string();
     let p = std::path::Path::new(&path);
     if !p.is_dir() {
@@ -233,7 +235,7 @@ fn create_portal(new: NewPortal) -> Result<snapshot::Snapshot, String> {
         ..Default::default()
     });
     config::save(&cfg);
-    Ok(snapshot::build())
+    Ok(snapshot::build(&app))
 }
 
 /// Выучить правило для имени в карточке категории (если ещё не покрыто её правилами).
@@ -253,7 +255,7 @@ fn learn_rule(card: &mut config::Card, name: &str, is_dir: bool) {
 
 /// Ручное назначение объекта в категорию (или в "inbox") + выученное правило.
 #[tauri::command]
-fn assign_item(path: String, card_id: String) -> Result<snapshot::Snapshot, String> {
+fn assign_item(path: String, card_id: String, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
     let mut cfg = config::load();
     let name = std::path::Path::new(&path)
         .file_name()
@@ -277,7 +279,7 @@ fn assign_item(path: String, card_id: String) -> Result<snapshot::Snapshot, Stri
         }
     }
     config::save(&cfg);
-    Ok(snapshot::build())
+    Ok(snapshot::build(&app))
 }
 
 fn unique_dest(dir: &std::path::Path, name: &std::ffi::OsStr) -> std::path::PathBuf {
@@ -322,7 +324,7 @@ fn move_item(src: &std::path::Path, dest_dir: &std::path::Path) -> Result<std::p
 
 /// Переместить объект с рабочего стола в папку портала.
 #[tauri::command]
-fn move_to_portal(path: String, card_id: String) -> Result<snapshot::Snapshot, String> {
+fn move_to_portal(path: String, card_id: String, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
     let mut cfg = config::load();
     let dir = cfg
         .cards
@@ -333,13 +335,13 @@ fn move_to_portal(path: String, card_id: String) -> Result<snapshot::Snapshot, S
     move_item(std::path::Path::new(&path), std::path::Path::new(&dir))?;
     cfg.overrides.remove(&path);
     config::save(&cfg);
-    Ok(snapshot::build())
+    Ok(snapshot::build(&app))
 }
 
 /// Файлы, брошенные из проводника: на категорию — перенос на рабочий стол + назначение;
 /// на портал — перенос в папку портала; на «Неразобранное» — просто на рабочий стол.
 #[tauri::command]
-fn import_dropped(paths: Vec<String>, card_id: String) -> Result<snapshot::Snapshot, String> {
+fn import_dropped(paths: Vec<String>, card_id: String, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
     let mut cfg = config::load();
     let portal_dir = cfg
         .cards
@@ -383,22 +385,22 @@ fn import_dropped(paths: Vec<String>, card_id: String) -> Result<snapshot::Snaps
         }
     }
     config::save(&cfg);
-    Ok(snapshot::build())
+    Ok(snapshot::build(&app))
 }
 
 #[tauri::command]
-fn set_collapsed(id: String, collapsed: bool) -> Result<snapshot::Snapshot, String> {
+fn set_collapsed(id: String, collapsed: bool, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
     let mut cfg = config::load();
     let Some(card) = cfg.cards.iter_mut().find(|c| c.id == id) else {
         return Err(format!("карточка не найдена: {id}"));
     };
     card.collapsed = collapsed;
     config::save(&cfg);
-    Ok(snapshot::build())
+    Ok(snapshot::build(&app))
 }
 
 #[tauri::command]
-fn collapse_all(collapsed: bool) -> snapshot::Snapshot {
+fn collapse_all(collapsed: bool, app: tauri::AppHandle) -> snapshot::Snapshot {
     let mut cfg = config::load();
     for c in cfg.cards.iter_mut() {
         if c.kind != config::CardKind::Inbox {
@@ -406,23 +408,60 @@ fn collapse_all(collapsed: bool) -> snapshot::Snapshot {
         }
     }
     config::save(&cfg);
-    snapshot::build()
+    snapshot::build(&app)
 }
 
 #[tauri::command]
-fn delete_card(id: String) -> snapshot::Snapshot {
+fn delete_card(id: String, app: tauri::AppHandle) -> snapshot::Snapshot {
     let mut cfg = config::load();
     cfg.cards.retain(|c| c.id != id);
     config::save(&cfg);
-    snapshot::build()
+    snapshot::build(&app)
 }
 
 #[tauri::command]
-fn update_settings(settings: config::Settings) -> snapshot::Snapshot {
+fn update_settings(settings: config::Settings, app: tauri::AppHandle) -> snapshot::Snapshot {
     let mut cfg = config::load();
     cfg.settings = settings;
     config::save(&cfg);
-    snapshot::build()
+    snapshot::build(&app)
+}
+
+#[tauri::command]
+fn get_agent_settings() -> agent::AgentView {
+    let cfg = config::load();
+    agent::view(&cfg.settings.agent)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentInput {
+    enabled: bool,
+    base_url: String,
+    model: String,
+    threshold: f32,
+    api_key: Option<String>,
+}
+
+#[tauri::command]
+fn set_agent_settings(input: AgentInput, app: tauri::AppHandle) -> Result<snapshot::Snapshot, String> {
+    let mut cfg = config::load();
+    cfg.settings.agent = config::AgentSettings {
+        enabled: input.enabled,
+        base_url: input.base_url.trim().to_string(),
+        model: input.model.trim().to_string(),
+        threshold: input.threshold.clamp(0.0, 1.0),
+    };
+    if let Some(k) = input.api_key {
+        let k = k.trim().to_string();
+        if k.is_empty() {
+            secret::clear_key();
+        } else {
+            secret::set_key(&k)?;
+        }
+    }
+    config::save(&cfg);
+    Ok(snapshot::build(&app))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -445,7 +484,9 @@ pub fn run() {
             move_to_portal,
             import_dropped,
             set_collapsed,
-            collapse_all
+            collapse_all,
+            get_agent_settings,
+            set_agent_settings
         ])
         .setup(|app| {
             // После аварийного завершения в прошлый раз иконки могли остаться скрытыми.

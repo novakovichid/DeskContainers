@@ -5,6 +5,7 @@
   let {
     card,
     settings,
+    newPaths,
     onEdit,
     onReassign,
     onPortalDrop,
@@ -12,6 +13,7 @@
   }: {
     card: CardView;
     settings: Settings;
+    newPaths: Set<string>;
     onEdit: (card: CardView) => void;
     onReassign: (path: string, cardId: string) => void;
     onPortalDrop: (path: string, cardId: string) => void;
@@ -104,13 +106,14 @@
 
 {#snippet tile(item: ItemView)}
   <button
-    class="tile {item.kind === 'shortcut' ? 'app-only' : ''}"
+    class="tile {item.kind === 'shortcut' ? 'app-only' : ''} {newPaths.has(item.path) ? 'fresh' : ''}"
     draggable="true"
     ondragstart={(e) => onItemDragStart(e, item.path)}
     ondblclick={() => openItem(item.path)}
     oncontextmenu={(e) => onContext(e, item.path)}
     title={item.name}
   >
+    {#if item.agentPending}<span class="think-dot" title="Агент думает…">…</span>{/if}
     {#if item.icon}
       <img class="ticon" src={item.icon} alt="" draggable="false" />
     {:else}
@@ -124,7 +127,7 @@
 
 {#snippet row(item: ItemView)}
   <button
-    class="frow"
+    class="frow {newPaths.has(item.path) ? 'fresh' : ''}"
     draggable="true"
     ondragstart={(e) => onItemDragStart(e, item.path)}
     ondblclick={() => openItem(item.path)}
@@ -137,6 +140,9 @@
       <span class="fbadge">{badge(item)}</span>
     {/if}
     <span class="fname">{item.name}</span>
+    {#if item.agentPending}
+      <span class="think">агент думает…</span>
+    {/if}
   </button>
 {/snippet}
 
@@ -277,6 +283,7 @@
   }
 
   .card {
+    animation: cardIn calc(240ms * var(--motion, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
     position: relative;
     z-index: 1;
     flex: 1;
@@ -296,6 +303,16 @@
     transition: border-color 0.15s, box-shadow 0.15s;
   }
 
+  @keyframes cardIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
   .card.size-s {
     --tile: 42px;
   }
@@ -316,6 +333,13 @@
     border-color: rgba(240, 180, 74, 0.3);
   }
 
+  .card:hover {
+    transform: translateY(-1px);
+  }
+  .card,
+  .pill {
+    transition: border-color calc(150ms * var(--motion, 1)), box-shadow calc(150ms * var(--motion, 1)), transform calc(150ms * var(--motion, 1));
+  }
   .card.drag-over {
     border-color: rgba(140, 190, 255, 0.75);
     box-shadow:
@@ -326,6 +350,7 @@
 
   /* collapsed pill */
   .pill {
+    animation: cardIn calc(220ms * var(--motion, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -348,6 +373,7 @@
   }
   .pill:hover {
     border-color: rgba(130, 180, 255, 0.5);
+    transform: translateY(-1px);
   }
   .pill.portal {
     background: linear-gradient(160deg, rgba(60, 52, 40, 0.62), rgba(24, 21, 18, 0.56));
@@ -480,6 +506,7 @@
   }
 
   .tile {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -495,6 +522,40 @@
   }
   .tile:hover {
     background: rgba(255, 255, 255, 0.05);
+  }
+  .tile.fresh {
+    background: rgba(90, 160, 255, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.34);
+    animation: newPulse calc(1.1s * var(--motion, 1)) ease-out 2;
+  }
+  .think-dot {
+    position: absolute;
+    top: -2px;
+    right: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(22, 26, 36, 0.85);
+    border: 1px solid rgba(120, 180, 255, 0.4);
+    color: #a9d3ff;
+    font-size: 11px;
+    line-height: 1;
+    animation: thinkBlink calc(1.2s * var(--motion, 1)) ease-in-out infinite;
+  }
+  .think {
+    flex: none;
+    font-size: 10px;
+    color: #a9d3ff;
+    opacity: 0.85;
+    white-space: nowrap;
+    animation: thinkBlink calc(1.2s * var(--motion, 1)) ease-in-out infinite;
+  }
+  @keyframes thinkBlink {
+    50% {
+      opacity: 0.35;
+    }
   }
 
   .ticon {
@@ -559,6 +620,19 @@
   }
   .frow:hover {
     background: rgba(255, 255, 255, 0.055);
+  }
+  .frow.fresh {
+    background: rgba(90, 160, 255, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.34);
+    animation: newPulse calc(1.1s * var(--motion, 1)) ease-out 2;
+  }
+  @keyframes newPulse {
+    0% {
+      box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.4), 0 0 0 0 rgba(120, 180, 255, 0.45);
+    }
+    100% {
+      box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.34), 0 0 0 12px rgba(120, 180, 255, 0);
+    }
   }
 
   .ficon {

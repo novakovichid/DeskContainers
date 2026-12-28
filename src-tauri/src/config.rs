@@ -7,11 +7,34 @@ use std::path::PathBuf;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
+pub struct AgentSettings {
+    pub enabled: bool,
+    pub base_url: String,
+    pub model: String,
+    pub threshold: f32,
+}
+
+impl Default for AgentSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            base_url: "https://api.openai.com/v1".into(),
+            model: String::new(),
+            threshold: 0.6,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub columns: u32,
     pub max_visible: u32,
     pub caption: String,
     pub learn_rules: bool,
+    /// Скорость анимаций: "normal" | "fast" | "off".
+    pub animations: String,
+    pub agent: AgentSettings,
 }
 
 impl Default for Settings {
@@ -21,6 +44,8 @@ impl Default for Settings {
             max_visible: 5,
             caption: "under".into(),
             learn_rules: true,
+            animations: "normal".into(),
+            agent: AgentSettings::default(),
         }
     }
 }

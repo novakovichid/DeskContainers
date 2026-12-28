@@ -48,3 +48,16 @@ export function setCollapsed(id: string, collapsed: boolean): Promise<Snapshot> 
 export function collapseAll(collapsed: boolean): Promise<Snapshot> {
   return invoke<Snapshot>("collapse_all", { collapsed });
 }
+
+export interface AgentInput {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  threshold: number;
+  /** null — не менять ключ, "" — очистить, иначе — новый ключ. */
+  apiKey: string | null;
+}
+
+export function setAgentSettings(input: AgentInput): Promise<Snapshot> {
+  return invoke<Snapshot>("set_agent_settings", { input });
+}

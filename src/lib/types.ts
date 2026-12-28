@@ -13,6 +13,8 @@ export interface ItemView {
   icon: string | null;
   modifiedMs: number;
   rule: string | null;
+  agentConfidence: number | null;
+  agentPending: boolean;
 }
 
 export interface CardView {
@@ -32,16 +34,32 @@ export interface CardView {
   total: number;
 }
 
+export type AnimSpeed = "normal" | "fast" | "off";
+
+export interface AgentSettings {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  threshold: number;
+}
+
+export interface AgentView extends AgentSettings {
+  hasKey: boolean;
+}
+
 export interface Settings {
   columns: number;
   maxVisible: number;
   caption: CaptionMode;
   learnRules: boolean;
+  animations: AnimSpeed;
+  agent: AgentSettings;
 }
 
 export interface Snapshot {
   cards: CardView[];
   settings: Settings;
+  agent: AgentView;
 }
 
 export interface WallpaperInfo {

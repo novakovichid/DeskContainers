@@ -98,6 +98,7 @@
     background: rgba(5, 8, 14, 0.45);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
+    animation: fadeIn calc(160ms * var(--motion, 1)) ease-out both;
   }
   .panel {
     width: 640px;
@@ -109,6 +110,7 @@
       0 50px 110px -40px rgba(0, 0, 0, 0.92),
       inset 0 1px 0 rgba(255, 255, 255, 0.08);
     overflow: hidden;
+    animation: popIn calc(200ms * var(--motion, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   .searchrow {
     display: flex;
@@ -199,5 +201,13 @@
     flex: none;
     font-size: 11px;
     color: #7f8aa3;
+  }
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+@keyframes popIn {
+    from { opacity: 0; transform: scale(0.97) translateY(6px); }
+    to { opacity: 1; transform: none; }
   }
 </style>

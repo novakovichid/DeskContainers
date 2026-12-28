@@ -1,11 +1,12 @@
-//! Сборка снимка стола для фронтенда: карточки, порталы, элементы, иконки.
+//! Сборка снимка стола для фронтенда: карточки, порталы, элементы, иконки, вердикты агента.
 
+use crate::agent::{self, AgentView};
 use crate::classifier::{self, ClassifyItem, glob_match};
 use crate::config::{self, CardKind, Settings, ViewMode};
 use crate::desktop_items::{self, ItemKind, ItemMeta};
 use crate::icons;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 #[derive(Serialize, Debug, Clone)]
@@ -18,6 +19,8 @@ pub struct ItemView {
     pub icon: Option<String>,
     pub modified_ms: u64,
     pub rule: Option<String>,
+    pub agent_confidence: Option<f32>,
+    pub agent_pending: bool,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -44,6 +47,7 @@ pub struct CardView {
 pub struct Snapshot {
     pub cards: Vec<CardView>,
     pub settings: Settings,
+    pub agent: AgentView,
 }
 
 fn sort_items(v: &mut [&ItemMeta], sort: &str) {
@@ -67,7 +71,7 @@ fn sort_items(v: &mut [&ItemMeta], sort: &str) {
     }
 }
 
-fn to_view(m: &ItemMeta, rule: Option<String>) -> ItemView {
+fn to_view(m: &ItemMeta, rule: Option<String>, agent_confidence: Option<f32>, pending: bool) -> ItemView {
     ItemView {
         name: m.name.clone(),
         path: m.path.clone(),
@@ -76,6 +80,8 @@ fn to_view(m: &ItemMeta, rule: Option<String>) -> ItemView {
         icon: icons::icon_data_url(&m.path, m.modified_ms),
         modified_ms: m.modified_ms,
         rule,
+        agent_confidence,
+        agent_pending: pending,
     }
 }
 
@@ -86,7 +92,7 @@ fn matched_rule(rules: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-pub fn build() -> Snapshot {
+pub fn build(app: &tauri::AppHandle) -> Snapshot {
     let cfg = config::load();
     let metas = desktop_items::scan_desktop();
 
@@ -97,7 +103,53 @@ pub fn build() -> Snapshot {
             name: m.name.clone(),
         })
         .collect();
-    let assign = classifier::classify(&cfg.cards, &cits, &cfg.overrides);
+    let mut assign = classifier::classify(&cfg.cards, &cits, &cfg.overrides);
+
+    // Агент подключается только к тому, что не покрыто ручными назначениями и правилами.
+    let agent_cfg = &cfg.settings.agent;
+    let agent_key = crate::secret::get_key();
+    let agent_ready = agent_cfg.enabled && agent_key.is_some() && !agent_cfg.model.trim().is_empty();
+    let cats: Vec<(String, String)> = cfg
+        .cards
+        .iter()
+        .filter(|c| c.kind == CardKind::Category && c.agent)
+        .map(|c| (c.title.clone(), c.description.clone()))
+        .collect();
+    let mut agent_conf: HashMap<String, f32> = HashMap::new();
+    let mut pending_paths: HashSet<String> = HashSet::new();
+
+    if !cats.is_empty() {
+        for m in &metas {
+            if assign.get(&m.path).map(|s| s.as_str()) != Some("inbox") {
+                continue;
+            }
+            let ck = agent::cache_key(&m.name, &cats, &agent_cfg.model);
+            if let Some(v) = agent::cached(&ck) {
+                if let Some(title) = v.category.as_deref() {
+                    if v.confidence >= agent_cfg.threshold {
+                        if let Some(card) = cfg.cards.iter().find(|c| {
+                            c.kind == CardKind::Category && c.agent && c.title.eq_ignore_ascii_case(title)
+                        }) {
+                            assign.insert(m.path.clone(), card.id.clone());
+                            agent_conf.insert(m.path.clone(), v.confidence);
+                        }
+                    }
+                }
+                continue;
+            }
+            if agent_ready
+                && agent::ensure_queued(
+                    app.clone(),
+                    m.name.clone(),
+                    cats.clone(),
+                    agent_cfg.clone(),
+                    agent_key.clone().unwrap_or_default(),
+                )
+            {
+                pending_paths.insert(m.path.clone());
+            }
+        }
+    }
 
     let mut by_card: HashMap<String, Vec<&ItemMeta>> = HashMap::new();
     for m in &metas {
@@ -116,7 +168,14 @@ pub fn build() -> Snapshot {
         sort_items(&mut list, &c.sort);
         let items: Vec<ItemView> = list
             .iter()
-            .map(|m| to_view(m, matched_rule(&c.rules, &m.name)))
+            .map(|m| {
+                to_view(
+                    m,
+                    matched_rule(&c.rules, &m.name),
+                    agent_conf.get(&m.path).copied(),
+                    false,
+                )
+            })
             .collect();
         let total = items.len();
         cards.push(CardView {
@@ -140,7 +199,10 @@ pub fn build() -> Snapshot {
     let mut inbox = by_card.remove("inbox").unwrap_or_default();
     if !inbox.is_empty() {
         sort_items(&mut inbox, "new");
-        let items: Vec<ItemView> = inbox.iter().map(|m| to_view(m, None)).collect();
+        let items: Vec<ItemView> = inbox
+            .iter()
+            .map(|m| to_view(m, None, None, pending_paths.contains(&m.path)))
+            .collect();
         let total = items.len();
         cards.push(CardView {
             id: "inbox".into(),
@@ -174,7 +236,7 @@ pub fn build() -> Snapshot {
             })
             .collect();
         sort_items(&mut list, &c.sort);
-        let items: Vec<ItemView> = list.iter().map(|m| to_view(m, None)).collect();
+        let items: Vec<ItemView> = list.iter().map(|m| to_view(m, None, None, false)).collect();
         let total = items.len();
         cards.push(CardView {
             id: c.id.clone(),
@@ -196,6 +258,7 @@ pub fn build() -> Snapshot {
 
     Snapshot {
         cards,
-        settings: cfg.settings,
+        settings: cfg.settings.clone(),
+        agent: agent::view(&cfg.settings.agent),
     }
 }
