@@ -7,7 +7,7 @@
 - Заметки спайков: [docs/superpowers/notes/](docs/superpowers/notes/)
 - Планы: [docs/superpowers/plans/](docs/superpowers/plans/)
 
-Статус: M0 (рабочий слой) пройден, идёт M1.
+Статус: M0–M2 пройдены (рабочий слой, объекты стола, умные категории и настройки), дальше M3.
 
 ## Разработка
 

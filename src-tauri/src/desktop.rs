@@ -1,13 +1,14 @@
 //! Работа со слоем рабочего стола Windows: встраивание окна, иконки проводника, размеры экрана.
 #![allow(unsafe_op_in_unsafe_fn)]
 
-use windows::Win32::Foundation::{HWND, LPARAM, POINT};
+use std::sync::atomic::{AtomicIsize, Ordering};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetParent,
-    GetSystemMetrics, GetWindowLongPtrW, IsWindowVisible, SetParent, SetWindowLongPtrW,
+    CallWindowProcW, GetSystemMetrics, GetWindowLongPtrW, IsWindowVisible, SetWindowLongPtrW, GWLP_HWNDPARENT, GWLP_WNDPROC, HWND_BOTTOM, WINDOWPOS, WM_WINDOWPOSCHANGING, WNDPROC,
     SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOP, SM_CXSCREEN, SM_CYSCREEN,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW, WS_CAPTION, WS_CHILD,
+    SPI_GETWORKAREA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, SW_HIDE, SW_SHOW, WS_CAPTION, WS_CHILD,
     WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME, WS_VISIBLE,
 };
 use windows::core::{BOOL, PCWSTR, w};
@@ -114,34 +115,28 @@ pub fn attach_to_desktop(hwnd: HWND) -> AttachResult {
                 .ok()
                 .filter(|p| !p.0.is_null())
                 .unwrap_or(defview);
-            let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-            let new_style = (style
-                & !(WS_POPUP.0 | WS_OVERLAPPEDWINDOW.0 | WS_CAPTION.0 | WS_THICKFRAME.0))
-                | WS_CHILD.0
-                | WS_VISIBLE.0;
-            SetWindowLongPtrW(hwnd, GWL_STYLE, new_style as isize);
-            let prev = SetParent(hwnd, Some(host));
-
-            // Координаты дочернего окна считаются от клиентской области хозяина,
-            // а она на мультимониторном столе может начинаться в отрицательных координатах.
-            let mut origin = POINT { x: 0, y: 0 };
-            let _ = ClientToScreen(host, &mut origin);
+            // Окно верхнеуровневое, но принадлежит хозяину рабочего стола (owner = Progman):
+            // держится над обоями и под обычными окнами, при этом нормально активируется —
+            // клики и ввод работают с первого раза. В отличие от WS_CHILD не «съедает» первый клик.
+            HOST_HWND.store(host.0 as isize, Ordering::Relaxed);
+            let prev = SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, host.0 as isize);
+            let old_proc = SetWindowLongPtrW(hwnd, GWLP_WNDPROC, dc_wndproc as usize as isize);
+            OLD_WNDPROC.store(old_proc, Ordering::Relaxed);
             let _ = SetWindowPos(
                 hwnd,
-                Some(HWND_TOP),
-                -origin.x,
-                -origin.y,
+                Some(HWND_BOTTOM),
+                0,
+                0,
                 w,
                 h,
-                SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
             let _ = ShowWindow(hwnd, SW_SHOW);
             AttachResult {
-                attached: prev.is_ok(),
+                attached: true,
                 host: format!("{} ({:?})", class_name(host), host.0),
-                detail: format!("defview found, host client origin at ({}, {})", origin.x, origin.y),
-            }
-        } else {
+                detail: format!("owned by desktop host, {}x{}, prev_owner=0x{:x}", w, h, prev as usize),
+            }        } else {
             // Fallback: нестандартная оболочка — обычное нижнее окно поверх рабочего стола.
             let _ = SetWindowPos(
                 hwnd,
@@ -160,4 +155,46 @@ pub fn attach_to_desktop(hwnd: HWND) -> AttachResult {
             }
         }
     }
+}
+
+#[derive(serde::Serialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkArea {
+    /// Высота панели задач в пикселях экрана (нижний отступ рабочей области).
+    pub bottom: i32,
+}
+
+/// Рабочая область основного монитора без панели задач.
+pub fn work_area() -> WorkArea {
+    unsafe {
+        let mut r = RECT::default();
+        let ok = SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(&mut r as *mut _ as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+        let (_, sh) = primary_size();
+        if ok.is_ok() {
+            WorkArea { bottom: (sh - r.bottom).max(0) }
+        } else {
+            WorkArea { bottom: 0 }
+        }
+    }
+}
+static HOST_HWND: AtomicIsize = AtomicIsize::new(0);
+static OLD_WNDPROC: AtomicIsize = AtomicIsize::new(0);
+
+/// Сабкласс окна: не даём активации поднять стол выше обычных окон.
+/// При любой попытке изменить z-порядок окно остаётся сразу над хозяином рабочего стола.
+unsafe extern "system" fn dc_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if msg == WM_WINDOWPOSCHANGING {
+        let pos = lparam.0 as *mut WINDOWPOS;
+        if !pos.is_null() {
+            (*pos).hwndInsertAfter = HWND_BOTTOM;
+        }
+    }
+    let old = OLD_WNDPROC.load(Ordering::Relaxed);
+    let f: WNDPROC = core::mem::transmute(old);
+    CallWindowProcW(f, hwnd, msg, wparam, lparam)
 }

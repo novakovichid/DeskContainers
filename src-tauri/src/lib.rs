@@ -33,6 +33,11 @@ fn exit_app(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
+fn work_area() -> desktop::WorkArea {
+    desktop::work_area()
+}
+
+#[tauri::command]
 fn get_snapshot() -> snapshot::Snapshot {
     snapshot::build()
 }
@@ -67,6 +72,131 @@ fn reveal_item(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewCategory {
+    title: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    rules: Vec<String>,
+    #[serde(default)]
+    view_mode: config::ViewMode,
+    #[serde(default = "default_true")]
+    agent: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct CardPatch {
+    title: Option<String>,
+    description: Option<String>,
+    rules: Option<Vec<String>>,
+    view_mode: Option<config::ViewMode>,
+    icon_size: Option<String>,
+    max_visible: Option<u32>,
+    sort: Option<String>,
+    agent: Option<bool>,
+}
+
+fn clean_rules(rules: Vec<String>) -> Vec<String> {
+    rules
+        .into_iter()
+        .map(|r| r.trim().to_string())
+        .filter(|r| !r.is_empty())
+        .collect()
+}
+
+#[tauri::command]
+fn create_category(new: NewCategory) -> snapshot::Snapshot {
+    let mut cfg = config::load();
+    let title = new.title.trim().to_string();
+    let title = if title.is_empty() {
+        "Новая категория".to_string()
+    } else {
+        title
+    };
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    cfg.cards.push(config::Card {
+        id: format!("cat-{millis}"),
+        kind: config::CardKind::Category,
+        title,
+        description: new.description.trim().to_string(),
+        rules: clean_rules(new.rules),
+        view_mode: new.view_mode,
+        icon_size: "m".into(),
+        max_visible: None,
+        sort: "new".into(),
+        agent: new.agent,
+    });
+    config::save(&cfg);
+    snapshot::build()
+}
+
+#[tauri::command]
+fn update_card(id: String, patch: CardPatch) -> Result<snapshot::Snapshot, String> {
+    let mut cfg = config::load();
+    let Some(card) = cfg
+        .cards
+        .iter_mut()
+        .find(|c| c.id == id && c.kind == config::CardKind::Category)
+    else {
+        return Err(format!("card not found: {id}"));
+    };
+    if let Some(v) = patch.title {
+        let t = v.trim().to_string();
+        if !t.is_empty() {
+            card.title = t;
+        }
+    }
+    if let Some(v) = patch.description {
+        card.description = v.trim().to_string();
+    }
+    if let Some(v) = patch.rules {
+        card.rules = clean_rules(v);
+    }
+    if let Some(v) = patch.view_mode {
+        card.view_mode = v;
+    }
+    if let Some(v) = patch.icon_size {
+        card.icon_size = v;
+    }
+    if let Some(v) = patch.max_visible {
+        card.max_visible = if v == 0 { None } else { Some(v) };
+    }
+    if let Some(v) = patch.sort {
+        card.sort = v;
+    }
+    if let Some(v) = patch.agent {
+        card.agent = v;
+    }
+    config::save(&cfg);
+    Ok(snapshot::build())
+}
+
+#[tauri::command]
+fn delete_card(id: String) -> snapshot::Snapshot {
+    let mut cfg = config::load();
+    cfg.cards.retain(|c| c.id != id);
+    config::save(&cfg);
+    snapshot::build()
+}
+
+#[tauri::command]
+fn update_settings(settings: config::Settings) -> snapshot::Snapshot {
+    let mut cfg = config::load();
+    cfg.settings = settings;
+    config::save(&cfg);
+    snapshot::build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -74,9 +204,14 @@ pub fn run() {
             wallpaper::wallpaper_info,
             icons_visible,
             exit_app,
+            work_area,
             get_snapshot,
             open_item,
-            reveal_item
+            reveal_item,
+            create_category,
+            update_card,
+            delete_card,
+            update_settings
         ])
         .setup(|app| {
             // После аварийного завершения в прошлый раз иконки могли остаться скрытыми.

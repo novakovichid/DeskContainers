@@ -49,6 +49,9 @@ pub struct Card {
     pub description: String,
     pub rules: Vec<String>,
     pub view_mode: ViewMode,
+    pub icon_size: String,
+    pub max_visible: Option<u32>,
+    pub sort: String,
     pub agent: bool,
 }
 
@@ -61,6 +64,9 @@ impl Default for Card {
             description: String::new(),
             rules: Vec::new(),
             view_mode: ViewMode::Hybrid,
+            icon_size: "m".into(),
+            max_visible: None,
+            sort: "new".into(),
             agent: true,
         }
     }
@@ -93,6 +99,9 @@ impl Default for Config {
                     "*.csv".into(),
                 ],
                 view_mode: ViewMode::Hybrid,
+                icon_size: "m".into(),
+                max_visible: None,
+                sort: "new".into(),
                 agent: true,
             }],
         }

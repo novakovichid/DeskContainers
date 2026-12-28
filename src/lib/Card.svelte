@@ -2,10 +2,19 @@
   import type { CardView, ItemView, Settings } from "./types";
   import { openItem, revealItem } from "./api";
 
-  let { card, settings }: { card: CardView; settings: Settings } = $props();
+  let {
+    card,
+    settings,
+    onEdit,
+  }: {
+    card: CardView;
+    settings: Settings;
+    onEdit: (card: CardView) => void;
+  } = $props();
+
   let expanded = $state(false);
 
-  const limit = $derived(expanded ? Number.MAX_SAFE_INTEGER : Math.max(1, settings.maxVisible));
+  const limit = $derived(expanded ? Number.MAX_SAFE_INTEGER : Math.max(1, card.maxVisible));
   const apps = $derived(card.items.filter((i) => i.kind === "shortcut"));
   const files = $derived(card.items.filter((i) => i.kind !== "shortcut"));
 
@@ -55,8 +64,7 @@
 
 {#snippet tile(item: ItemView)}
   <button
-    class="tile"
-    class:app-only={item.kind === "shortcut"}
+    class="tile {item.kind === 'shortcut' ? 'app-only' : ''}"
     ondblclick={() => openItem(item.path)}
     oncontextmenu={(e) => onContext(e, item.path)}
     title={item.name}
@@ -89,9 +97,16 @@
 {/snippet}
 
 <div class="slot">
-  <div class="card" class:inbox={card.kind === "inbox"}>
+  <div class="card size-{card.iconSize} {card.kind === 'inbox' ? 'inbox' : ''}">
+    {#if card.kind === "category"}
+      <button class="dots" onclick={() => onEdit(card)} title="Настроить карточку" aria-label="Настроить карточку">⋯</button>
+    {/if}
+
     {#if captionInside}
-      <div class="cap-inside">{card.title}</div>
+      <div class="cap-inside">
+        {card.title}
+        {#if card.kind === "inbox"}<span class="chip-amber">{card.total}</span>{/if}
+      </div>
     {/if}
 
     {#if layout.tiles.length > 0}
@@ -147,6 +162,8 @@
   }
 
   .card {
+    position: relative;
+    flex: 1;
     border-radius: 26px;
     padding: 22px 24px;
     display: flex;
@@ -159,11 +176,50 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.08);
     -webkit-backdrop-filter: blur(24px) saturate(140%);
     backdrop-filter: blur(24px) saturate(140%);
+    --tile: 52px;
+  }
+
+  .card.size-s {
+    --tile: 42px;
+  }
+  .card.size-m {
+    --tile: 52px;
+  }
+  .card.size-l {
+    --tile: 64px;
   }
 
   .card.inbox {
     border: 1px dashed rgba(255, 190, 90, 0.34);
     background: linear-gradient(160deg, rgba(64, 50, 30, 0.44), rgba(24, 21, 16, 0.42));
+  }
+
+  .dots {
+    position: absolute;
+    top: 11px;
+    right: 12px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    border: none;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 2;
+  }
+  .card:hover .dots,
+  .dots:focus-visible {
+    opacity: 1;
+  }
+  .dots:hover {
+    background: rgba(110, 160, 255, 0.22);
+    color: #cfe2ff;
   }
 
   .cap {
@@ -182,6 +238,9 @@
   }
 
   .cap-inside {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 14px;
     font-weight: 600;
     color: rgba(240, 244, 250, 0.95);
@@ -201,7 +260,6 @@
     border: 1px solid rgba(255, 176, 64, 0.28);
   }
 
-  /* apps / tiles */
   .apps {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -235,21 +293,19 @@
     max-width: 100%;
     border-radius: 14px;
   }
-
   .tile:hover {
     background: rgba(255, 255, 255, 0.05);
   }
 
   .ticon {
-    width: 52px;
-    height: 52px;
+    width: var(--tile);
+    height: var(--tile);
     object-fit: contain;
     filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
   }
-
   .apps .tile .ticon {
-    width: 56px;
-    height: 56px;
+    width: calc(var(--tile) + 4px);
+    height: calc(var(--tile) + 4px);
   }
 
   .tname {
@@ -266,8 +322,8 @@
   }
 
   .fallback {
-    width: 52px;
-    height: 52px;
+    width: var(--tile);
+    height: var(--tile);
     border-radius: 14px;
     display: grid;
     place-items: center;
@@ -278,7 +334,6 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
-  /* file rows */
   .files {
     display: flex;
     flex-direction: column;
@@ -302,7 +357,6 @@
     cursor: default;
     width: 100%;
   }
-
   .frow:hover {
     background: rgba(255, 255, 255, 0.055);
   }
@@ -313,7 +367,6 @@
     height: 28px;
     object-fit: contain;
   }
-
   .fbadge {
     flex: none;
     width: 28px;

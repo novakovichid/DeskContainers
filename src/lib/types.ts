@@ -1,6 +1,9 @@
 export type ItemKind = "shortcut" | "file" | "folder";
 export type ViewMode = "tile" | "list" | "hybrid";
 export type CardKind = "category" | "portal" | "inbox";
+export type IconSize = "s" | "m" | "l";
+export type SortMode = "new" | "name" | "type";
+export type CaptionMode = "under" | "inside" | "hidden";
 
 export interface ItemView {
   name: string;
@@ -9,13 +12,20 @@ export interface ItemView {
   ext: string;
   icon: string | null;
   modifiedMs: number;
+  rule: string | null;
 }
 
 export interface CardView {
   id: string;
   kind: CardKind;
   title: string;
+  description: string;
+  rules: string[];
   viewMode: ViewMode;
+  iconSize: IconSize;
+  maxVisible: number;
+  sort: SortMode;
+  agent: boolean;
   items: ItemView[];
   total: number;
 }
@@ -23,7 +33,7 @@ export interface CardView {
 export interface Settings {
   columns: number;
   maxVisible: number;
-  caption: "under" | "inside" | "hidden";
+  caption: CaptionMode;
 }
 
 export interface Snapshot {
@@ -34,4 +44,29 @@ export interface Snapshot {
 export interface WallpaperInfo {
   dataUrl: string | null;
   color: string;
+}
+
+export interface NewCategory {
+  title: string;
+  description: string;
+  rules: string[];
+  viewMode: ViewMode;
+  agent: boolean;
+}
+
+export interface CardPatch {
+  title: string;
+  description: string;
+  rules: string[];
+  viewMode: ViewMode;
+  iconSize: IconSize;
+  maxVisible: number;
+  sort: SortMode;
+  agent: boolean;
+}
+
+export interface ToastItem {
+  id: number;
+  title: string;
+  sub: string;
 }
